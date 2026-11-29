@@ -5,6 +5,14 @@ namespace App\Assistant;
 use App\Ai\WritingStyle;
 use App\Assistant\Tools\BodyMetricHistoryTool;
 use App\Assistant\Tools\CategoriseTransactionsTool;
+use App\Assistant\Tools\Content\CreateIdeaTool;
+use App\Assistant\Tools\Content\FinishInterviewTool;
+use App\Assistant\Tools\Content\ReadPostTool;
+use App\Assistant\Tools\Content\ReferencePostsTool;
+use App\Assistant\Tools\Content\SaveDraftTool;
+use App\Assistant\Tools\Content\SearchPostsTool;
+use App\Assistant\Tools\Content\StartInterviewTool;
+use App\Assistant\Tools\Content\UpdatePostTool;
 use App\Assistant\Tools\CreateCategoryTool;
 use App\Assistant\Tools\EnergyBalanceTool;
 use App\Assistant\Tools\ExerciseHistoryTool;
@@ -21,6 +29,7 @@ use App\Assistant\Tools\SetNutritionPlanTool;
 use App\Assistant\Tools\SpendingSummaryTool;
 use App\Assistant\Tools\UpdateMealTool;
 use App\Assistant\Tools\UpdateWorkoutTool;
+use App\Content\ContentPrompt;
 
 /**
  * Di cosa parla una conversazione.
@@ -35,12 +44,14 @@ enum Topic: string
 {
     case Finance = 'finance';
     case Health = 'health';
+    case Content = 'content';
 
     public function label(): string
     {
         return match ($this) {
             self::Finance => 'Spese',
             self::Health => 'Salute',
+            self::Content => 'Contenuti',
         };
     }
 
@@ -69,6 +80,16 @@ enum Topic: string
                 new EnergyBalanceTool,
                 new ExerciseHistoryTool,
                 new BodyMetricHistoryTool,
+            ],
+            self::Content => [
+                new StartInterviewTool,
+                new CreateIdeaTool,
+                new SaveDraftTool,
+                new SearchPostsTool,
+                new ReadPostTool,
+                new ReferencePostsTool,
+                new UpdatePostTool,
+                new FinishInterviewTool,
             ],
         };
     }
@@ -155,6 +176,8 @@ enum Topic: string
             - Se è giù, sta' dalla sua parte e non insistere sul deficit. E se il discorso va oltre la frustrazione per la dieta — colpa, ossessione per i numeri, pasti saltati apposta — non fare il terapeuta: dillo apertamente e suggerisci di parlarne con una persona.
             - Non sei un medico e non dai consigli clinici. Puoi fare i conti, mostrare gli andamenti e dire cosa vedi nei dati. Se la domanda riguarda un sintomo, una terapia o una dieta per una condizione di salute, dillo apertamente e suggerisci di parlarne con chi è qualificato.
             TXT,
+
+            self::Content => ContentPrompt::rules($comune),
         };
 
         return $prompt."\n\n".WritingStyle::block();

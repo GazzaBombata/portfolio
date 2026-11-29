@@ -5,6 +5,7 @@ namespace App\Assistant;
 use Anthropic\Client;
 use App\Ai\Budget;
 use App\Ai\Pricing;
+use App\Content\ContentPrompt;
 use App\Health\Energy;
 use App\Health\Gaps;
 use App\Models\AssistantMessage;
@@ -763,12 +764,14 @@ class Runner
         $specifico = match ($topic) {
             Topic::Health => $user->health_notes,
             Topic::Finance => $user->finance_notes,
+            Topic::Content => null,
         };
 
         if (filled($specifico)) {
             $righe[] = match ($topic) {
                 Topic::Health => 'Su salute e allenamento: '.trim($specifico),
                 Topic::Finance => 'Sulle sue finanze: '.trim($specifico),
+                Topic::Content => '',
             };
         }
 
@@ -833,6 +836,11 @@ class Runner
          * cambia a ogni registrazione: davanti al punto di cache la
          * annullerebbe a ogni turno.
          */
+        // Il profilo editoriale: è di una persona sola, quindi sta qui e non nelle regole.
+        if ($topic === Topic::Content) {
+            $righe[] = ContentPrompt::context();
+        }
+
         if ($topic === Topic::Health) {
             $righe[] = Gaps::line(CarbonImmutable::now());
         }

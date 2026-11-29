@@ -306,10 +306,17 @@
                                  link sotto ogni risposta diventa arredamento e
                                  smette di voler dire «guarda qui». --}}
                             @if (collect($messaggio->steps ?? [])->pluck('tool')->intersect($scrivono)->isNotEmpty())
-                                <a class="ga-vedi" href="{{ \App\Filament\Pages\Dashboard::getUrl() }}">
-                                    <x-filament::icon icon="heroicon-m-chart-bar" style="width:.85rem;height:.85rem" />
-                                    Vedi come sei messo oggi
-                                </a>
+                                @if ($this->topic() === \App\Assistant\Topic::Content)
+                                    <a class="ga-vedi" href="{{ \App\Filament\Pages\ContentBoard::getUrl() }}">
+                                        <x-filament::icon icon="heroicon-m-view-columns" style="width:.85rem;height:.85rem" />
+                                        Apri la board
+                                    </a>
+                                @else
+                                    <a class="ga-vedi" href="{{ \App\Filament\Pages\Dashboard::getUrl() }}">
+                                        <x-filament::icon icon="heroicon-m-chart-bar" style="width:.85rem;height:.85rem" />
+                                        Vedi come sei messo oggi
+                                    </a>
+                                @endif
                             @endif
                         </div>
                     </div>
@@ -321,6 +328,11 @@
                         <code>ieri ho corso 40 minuti e dormito male</code><br>
                         <code>stamattina peso 78,4</code><br>
                         <code>come sono andato ieri con le calorie?</code>
+                    @elseif ($this->topic() === \App\Assistant\Topic::Content)
+                        Facciamo l'intervista della settimana, o lavoriamo su un post.<br><br>
+                        <code>facciamo l'intervista di questa settimana</code><br>
+                        <code>scrivi la bozza dell'idea sul cambio gestionale</code><br>
+                        <code>cosa ho programmato per la prossima settimana?</code>
                     @else
                         Chiedimi dei tuoi soldi.<br><br>
                         <code>quanto ho speso di bar questo mese?</code><br>

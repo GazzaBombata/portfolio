@@ -1,0 +1,127 @@
+<?php
+
+namespace App\Models;
+
+use App\Content\Channel;
+use App\Content\PostStatus;
+use App\Models\Concerns\BelongsToUser;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
+
+class ContentPost extends Model
+{
+    use BelongsToUser;
+
+    protected $fillable = [
+        'title', 'slug', 'status', 'kind', 'pillar', 'body', 'notes', 'planned_for', 'published_at',
+        'is_reference', 'is_public', 'attachments', 'content_interview_id', 'notion_key',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'status' => PostStatus::class,
+            'planned_for' => 'datetime',
+            'published_at' => 'datetime',
+            'is_reference' => 'boolean',
+            'is_public' => 'boolean',
+            'attachments' => 'array',
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        /*
+         * Lo slug nasce una volta e non segue il titolo. È l'indirizzo pubblico
+         * del post nell'archivio: se cambiasse con il titolo, un link già
+         * condiviso smetterebbe di funzionare.
+         */
+        static::creating(function (self $post): void {
+            if (blank($post->slug)) {
+                $post->slug = static::uniqueSlug($post->title, $post->user_id);
+            }
+        });
+    }
+
+    public static function uniqueSlug(string $title, ?int $userId): string
+    {
+        $base = Str::slug(Str::limit($title, 80, '')) ?: 'post';
+        $slug = $base;
+        $n = 2;
+
+        while (static::acrossAllUsers()->where('user_id', $userId)->where('slug', $slug)->exists()) {
+            $slug = "{$base}-{$n}";
+            $n++;
+        }
+
+        return $slug;
+    }
+
+    public function channels(): HasMany
+    {
+        return $this->hasMany(ContentPostChannel::class);
+    }
+
+    public function metrics(): HasMany
+    {
+        return $this->hasMany(ContentMetric::class);
+    }
+
+    public function sources(): HasMany
+    {
+        return $this->hasMany(ContentSource::class);
+    }
+
+    public function interview(): BelongsTo
+    {
+        return $this->belongsTo(ContentInterview::class, 'content_interview_id');
+    }
+
+    public function channel(Channel $channel): ?ContentPostChannel
+    {
+        return $this->channels->firstWhere('channel', $channel);
+    }
+
+    public function scopePublished(Builder $query): Builder
+    {
+        return $query->where('status', PostStatus::Published);
+    }
+
+    /**
+     * Le impressioni del post: per ogni canale l'ultima rilevazione, sommate.
+     *
+     * Le rilevazioni sono cumulative: sommarle tutte conterebbe la stessa
+     * impressione una volta per ogni giorno in cui è stata letta.
+     */
+    public function latestImpressions(): ?int
+    {
+        $ultime = $this->metrics
+            ->sortByDesc('measured_on')
+            ->unique('channel')
+            ->whereNotNull('impressions');
+
+        return $ultime->isEmpty() ? null : (int) $ultime->sum('impressions');
+    }
+
+    public function latestInteractions(): ?int
+    {
+        $ultime = $this->metrics->sortByDesc('measured_on')->unique('channel');
+
+        $valori = $ultime->map(fn (ContentMetric $m): ?int => $m->reactions === null && $m->comments === null && $m->shares === null
+            ? null
+            : (int) $m->reactions + (int) $m->comments + (int) $m->shares)->filter(fn ($v) => $v !== null);
+
+        return $valori->isEmpty() ? null : (int) $valori->sum();
+    }
+
+    /** Il testo da usare su un canale: quello adattato se c'è, altrimenti quello del post. */
+    public function bodyFor(Channel $channel): string
+    {
+        $adattato = $this->channel($channel)?->body;
+
+        return (string) (filled($adattato) ? $adattato : $this->body);
+    }
+}

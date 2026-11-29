@@ -112,6 +112,18 @@ lunghi e non ricaricano codice né configurazione a caldo. Il sintomo tipico di
 una dimenticanza è un job che fallisce per "config mancante" e che a mano non si
 riproduce.
 
+## Modulo contenuti
+
+Al primo deploy del modulo (29/11/2026) servono tre cose oltre alla
+migrazione, descritte in `docs/contenuti.md`:
+
+1. le variabili `CONTENT_*`, `PERSONAL_TICKETING_*`, `LINKEDIN_*` e
+   `SUBSTACK_FEED_URL` nell'Environment, con `CONTENT_DISK=s3`;
+2. lo **Scheduler** di Forge con `schedule:run` ogni minuto, che finora non
+   serviva: senza, pubblicazione automatica, link Substack e promemoria non
+   partono e niente lo segnala;
+3. l'import della board Notion da riga di comando, una volta.
+
 ## Manutenzione arretrata
 
 - Reboot: al 21/08/2026 il server aveva **591 giorni di uptime**, quindi un

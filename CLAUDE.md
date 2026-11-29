@@ -3,7 +3,9 @@
 Sito personale di Giorgio Giotto: una landing pubblica più un pannello privato
 per **tracciare le spese** (import degli estratti conto) e la **salute** (sonno,
 allenamenti, pasti, acqua, peso), con un assistente che registra e interroga i
-dati in linguaggio naturale.
+dati in linguaggio naturale. Dal 29/11/2026 c'è anche il modulo **contenuti**
+(post LinkedIn e newsletter Substack, intervista settimanale con l'assistente,
+archivio pubblico su `/contenuti`): vedi `docs/contenuti.md`.
 
 ## Stack
 
@@ -157,7 +159,8 @@ strani.
   strumenti (2.438 token) più il prompt, non la conversazione — che era già
   tagliata a dodici messaggi. Un consulente che non può toccare i pasti non ha
   motivo di portarsi dietro come si registrano. Chat spese: 4 strumenti. Chat
-  salute: 14.
+  salute: 14. Dal 29/11/2026 c'è una terza conversazione, contenuti, con 8
+  strumenti e il profilo editoriale nel blocco variabile.
 - **Il prompt di sistema è spezzato in due blocchi**: uno statico (istruzioni e
   regole del dominio) marcato `cacheControl`, uno variabile (la data di oggi,
   il profilo, le categorie). L'ordine in cui l'API costruisce il prompt è
@@ -417,6 +420,24 @@ strani.
   solo dove non c'è, o dove quella colonna ospita un obiettivo scritto a mano,
   che è un altro numero.
 
+- **Un post diventa Pubblicato solo con il suo link.** Lo fanno la
+  pubblicazione su LinkedIn, il feed RSS di Substack e l'azione «Segna come
+  pubblicato», che chiede l'URL. La board e l'assistente non possono: uno stato
+  Pubblicato senza link è un post che l'archivio mostra e che nessuno ha visto
+  uscire. Allo stesso modo la pubblicazione automatica parte solo con la spunta
+  sul canale, e dopo un errore si spegne da sola: riprovare in automatico un
+  post rifiutato rischia di pubblicarlo due volte.
+- **Gli spunti dalle riunioni arrivano già anonimi da Personal Ticketing.** Il
+  filtro sta là, dove si sa quale cliente c'è dietro una riunione; qui arrivano
+  solo tema, angolo e pilastro (`App\Content\PersonalTicketing`). Le
+  trascrizioni delle call con Scaling Tales non stanno nel repository: il
+  prompt (`App\Content\ContentPrompt`) ne contiene solo qualche domanda
+  riscritta. Se Personal Ticketing non risponde, l'intervista va avanti senza.
+- **Le impressioni di un post sono l'ultima lettura per canale, sommate fra i
+  canali** (`ContentPost::latestImpressions()`). Le letture sono cumulative:
+  sommarle tutte conterebbe la stessa impressione una volta per ogni giorno in
+  cui è stata letta.
+
 ## Comandi
 
 ```bash
@@ -432,6 +453,12 @@ DB_HOST=127.0.0.1 DB_PORT=$FORWARD_DB_PORT REDIS_HOST=127.0.0.1 REDIS_PORT=$FORW
   php artisan test tests/Browser
 sail artisan queue:work        # serve all'assistente
 
+# Contenuti
+sail artisan content:import-notion <zip> --user=<email>   # import della board Notion
+sail artisan content:publish-due                         # LinkedIn, ogni 15 minuti
+sail artisan content:sync-substack                       # link dal feed RSS
+sail artisan content:remind-cadence                      # promemoria del venerdì
+
 # Spese
 sail artisan finance:import <file> --profile=<id>   # importa un estratto
 sail artisan finance:transfers                      # riconosce i giroconti
@@ -444,5 +471,6 @@ sail artisan finance:ai-categorise                  # il modello prende la coda
 | Documento | Contiene |
 |---|---|
 | **CLAUDE.md** (questo) | stack, convenzioni, decisioni |
+| `docs/contenuti.md` | modulo contenuti: configurazione, LinkedIn, Personal Ticketing, import da Notion |
 | `docs/deploy.md` | produzione, il server condiviso con TrackFlow, le trappole già pagate |
 | `docs/prossimi-lavori.md` | quello che è rimasto aperto, in ordine |
