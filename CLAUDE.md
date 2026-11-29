@@ -192,14 +192,40 @@ strani.
   thinking **non** è la voce grossa: disattivarlo cambiava pochi centesimi di
   centesimo, quindi resta acceso.
 - **Il modello si sceglie dalla chat, e il cancello è il prezzo.** Il menu in
-  alto offre solo gli id che stanno in `App\Ai\Pricing`: un modello senza
+  alto nasce dalle etichette di `ai.assistant_models`, filtrate da
+  `App\Ai\Pricing`: un'etichetta senza prezzo non compare, e un prezzo senza
+  etichetta autorizza la spesa senza offrire il modello. Così un modello vecchio
+  esce dal menu senza perdere il prezzo, che servirebbe ancora alle chat che ci
+  girano sopra (Personal Ticketing, `2c0c9aa`). Un modello senza
   prezzo non è «gratis», è una chiamata rifiutata prima di spendere un token
   (`ensurePriced`). Quindi far comparire un modello nuovo nel menu è un gesto
   deliberato di una persona, non una conseguenza dell'uscita del modello. Quelli
   disponibili sull'account ma non prezzati si vedono come promemoria accanto al
   menu, senza essere accesi. La scelta viene registrata su ogni risposta
-  (`assistant_messages.model`): se una risposta è secca o sbagliata, la prima
-  domanda utile è su quale modello girava.
+  (`assistant_messages.model`) e si legge sotto la risposta: se una risposta è
+  secca o sbagliata, la prima domanda utile è su quale modello girava.
+- **La risposta si scrive nella sua riga mentre arriva** (`App\Assistant\TurnStream`,
+  portato da Personal Ticketing). Il job chiama il modello in streaming e ogni
+  250 ms versa testo e strumenti in `assistant_messages`; la pagina ricarica
+  ogni 750 ms. Il chip di uno strumento compare quando il modello lo apre, prima
+  degli argomenti. La stessa riga porta lo stop: quando non è più `pending` il
+  turno lancia `TurnStopped` e tiene il testo già uscito, **dopo** `checked()`,
+  altrimenti «Ferma» lascerebbe a schermo un «l'ho registrato» mai successo.
+  Tre punti da non togliere. Il consumo si registra in un `finally`, perché un
+  giro fermato è già pagato e il tetto mensile deve vederlo. L'ultima scrittura
+  del job è condizionata allo stato, perché uno stop caduto fra due scritture
+  non fa scattare l'eccezione e la riga tornerebbe `done`. Una riga `pending`
+  più vecchia di sei minuti non tiene più la pagina in attesa: è un worker
+  fermo, e lo si dice.
+- **Un messaggio scritto mentre l'assistente risponde aspetta, e si vede che
+  aspetta** (`Assistant::$queued`). Prima partiva subito e apriva un secondo
+  turno sulla stessa conversazione, con due job a scrivere la storia insieme.
+  Parte appena il turno finisce o appena lo si ferma.
+- **Le risposte sono markdown, con un «Copia» su ogni tabella e ogni blocco**
+  (`App\Assistant\ChatMarkdown`). I pulsanti si aggiungono lato server perché la
+  ricarica di Livewire cancellerebbe quelli aggiunti da uno script. La regola
+  sul formato sta in `Runner::FORMATO`, in coda al blocco statico e quindi in
+  cache: tabelle per i dati a colonne, ```text per i testi da incollare.
 - **Il secondo fattore non si ridigita per sette giorni sullo stesso
   dispositivo** (`App\Auth\TrustedDevices`). Il cookie si emette SOLO nel
   login in cui la sfida è stata davvero superata: riemetterlo anche negli

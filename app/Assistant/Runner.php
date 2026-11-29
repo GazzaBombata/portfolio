@@ -57,11 +57,30 @@ class Runner
      */
     private const CLAIMS_A_WRITE = '/\b(?:l\'|le |li |ti )?ho\s+(?:registrat|segnat|salvat|aggiornat|classificat|inserit|messo)|\becco\s+fatto\b|^\s*fatto\s*[!:.]/iu';
 
-    public function __construct(private readonly string $apiKey, private readonly string $model) {}
+    /**
+     * Come presentare quello che ha la forma di una tabella.
+     *
+     * Sta in coda al blocco statico, quindi in cache con il resto delle regole.
+     * La chat disegna il markdown (`ChatMarkdown`) e mette un «Copia» su ogni
+     * tabella e ogni blocco: senza questa riga il modello elenca cinque giorni di
+     * pasti in un paragrafo, e su un telefono non si confrontano.
+     */
+    private const FORMATO = <<<'TXT'
+    Formato delle risposte: quando i dati hanno le stesse colonne per ogni riga (giorni con calorie e passi, movimenti con data e importo, un confronto fra settimane o categorie), mettili in una tabella markdown con una riga di intestazione. Tieni le tabelle strette: poche colonne, valori brevi, perché si leggono anche dal telefono. Quando prepari un testo da incollare altrove (un messaggio da mandare a qualcuno, una nota per il nutrizionista), mettilo da solo in un blocco ```text, che ha il suo pulsante «Copia». Per il resto scrivi in prosa breve, senza titoli.
+    TXT;
 
     /**
-     * @return array{content: string, steps: array<int, array{tool: string, summary: ?string}>}
+     * Il testo già uscito in tutti i giri del turno, cioè quello che chi guarda
+     * ha già letto. Sta sull'oggetto perché lo scrive la funzione che riceve lo
+     * stream e lo leggono sia il ciclo sia il resoconto.
      */
+    private string $uscito = '';
+
+    /** Il giro in corso non ha ancora scritto niente: serve ad andare a capo. */
+    private bool $nuovoGiro = false;
+
+    public function __construct(private readonly string $apiKey, private readonly string $model) {}
+
     /**
      * @param  (callable(): bool)|null  $shouldStop  chiamata fra un giro e
      *                                               l'altro: se torna true, il
@@ -71,9 +90,16 @@ class Runner
      *                              di configurazione. Passa comunque da
      *                              `ensurePriced`, quindi un id arrivato dal
      *                              browser non può far spendere niente.
+     * @param  TurnStream|null  $stream  dove versare il testo e gli strumenti
+     *                                   mentre arrivano; è anche il punto in
+     *                                   cui uno stop a metà giro si accorge di
+     *                                   sé (`TurnStopped`).
      * @return array{content: string, steps: array<int, array{tool: string, summary: ?string}>, stopped?: bool}
+     *
+     * @throws TurnStopped se la riga smette di essere `pending` mentre il
+     *                     modello scrive
      */
-    public function run(string $question, Topic $topic = Topic::Finance, ?callable $shouldStop = null, ?string $model = null): array
+    public function run(string $question, Topic $topic = Topic::Finance, ?callable $shouldStop = null, ?string $model = null, ?TurnStream $stream = null): array
     {
         if ($this->apiKey === '') {
             throw new RuntimeException('ANTHROPIC_API_KEY mancante: impostala per usare l\'assistente.');
@@ -109,6 +135,25 @@ class Runner
         $steps = $ripresa['steps'] ?? [];
         $riprese = $ripresa['riprese'] ?? 0;
 
+        /*
+         * Se il turno viene fermato, il testo già uscito è quello che resta a
+         * schermo, e va guardato da `checked()` come una risposta finita:
+         * altrimenti «Ferma» diventa il modo di aggirare il controllo.
+         */
+        $this->uscito = '';
+
+        $onText = function (string $frammento) use ($stream): void {
+            // Un giro nuovo che riprende a scrivere va a capo: senza, «Guardo
+            // ottobre.» e «A ottobre hai speso…» si incollano in una parola.
+            if ($this->nuovoGiro && $this->uscito !== '' && $frammento !== '' && ! str_ends_with($this->uscito, "\n")) {
+                $frammento = "\n\n".$frammento;
+            }
+
+            $this->nuovoGiro = false;
+            $this->uscito .= $frammento;
+            $stream?->token($frammento);
+        };
+
         for ($round = 0; $round < self::MAX_ROUNDS; $round++) {
             /*
              * Fermato da chi guarda.
@@ -120,28 +165,30 @@ class Runner
              * fingere che il turno non sia mai esistito.
              */
             if ($shouldStop !== null && $shouldStop()) {
-                return [
-                    'content' => $steps === []
+                // Quello che aveva già scritto resta: è quello che la persona
+                // stava leggendo quando ha premuto.
+                $content = trim($this->uscito) !== ''
+                    ? $this->checked(trim($this->uscito), $steps, $registry)
+                    : ($steps === []
                         ? 'Fermato prima di fare qualsiasi cosa.'
-                        : 'Fermato. Quello che avevo già eseguito è stato fatto — lo vedi qui sopra.',
-                    'steps' => $steps,
-                    'stopped' => true,
-                ];
+                        : 'Fermato. Quello che avevo già eseguito è stato fatto — lo vedi qui sopra.');
+
+                return ['content' => $content, 'steps' => $steps, 'stopped' => true];
             }
 
             // Controllato a ogni giro e non solo all'inizio: un turno con
             // molti passaggi può sfondare il tetto da solo.
             Budget::guard();
 
-            $response = $client->messages->create(
-                model: $model,
-                maxTokens: 8192,
-                system: $this->systemBlocks($topic),
-                messages: $messages,
-                tools: $schemas,
-            );
+            $this->nuovoGiro = true;
 
-            Budget::record('assistente', $model, $response->usage);
+            try {
+                $response = $this->call($client, $model, $topic, $messages, $schemas, 8192, $onText, $stream === null ? null : fn (string $nome) => $stream->tool($nome));
+            } catch (TurnStopped $stopped) {
+                // Fermato mentre scriveva: le guardie valgono lo stesso, e
+                // `$steps` e `$registry` sono qui, l'unico posto in cui ci sono.
+                throw $stopped->withChecked(trim($this->uscito) !== '' ? $this->checked(trim($this->uscito), $steps, $registry) : null, $steps);
+            }
 
             if ($response->stopReason === 'refusal') {
                 return ['content' => 'Non me la sento di rispondere a questa richiesta.', 'steps' => $steps];
@@ -161,16 +208,8 @@ class Runner
                 ];
             }
 
-            $testo = '';
-            $chiamate = [];
-
-            foreach ($response->content as $block) {
-                if ($block->type === 'text') {
-                    $testo .= $block->text;
-                } elseif ($block->type === 'tool_use') {
-                    $chiamate[] = ['id' => $block->id, 'name' => $block->name, 'input' => (array) $block->input];
-                }
-            }
+            $testo = $response->text;
+            $chiamate = $response->toolUses;
 
             if ($chiamate === []) {
                 return ['content' => $this->checked(trim($testo), $steps, $registry), 'steps' => $steps];
@@ -202,6 +241,9 @@ class Runner
                 $steps[] = ['tool' => $chiamata['name'], 'summary' => $esito->summary];
             }
 
+            // I chip di questo giro prendono il loro esito.
+            $stream?->steps($steps);
+
             /*
              * Un segnaposto di cache in coda ai risultati.
              *
@@ -221,7 +263,216 @@ class Runner
             $messages[] = ['role' => 'user', 'content' => $risultati];
         }
 
-        return $this->resoconto($client, $model, $topic, $messages, $steps, $registry, $riprese);
+        $this->nuovoGiro = true;
+
+        return $this->resoconto($client, $model, $topic, $messages, $steps, $registry, $riprese, $onText);
+    }
+
+    /**
+     * Una chiamata al modello, in streaming.
+     *
+     * Il testo passa a `$onText` mentre arriva e il nome di uno strumento a
+     * `$onToolStart` appena il modello lo apre, prima ancora che ne scriva gli
+     * argomenti: è quello che fa vedere cosa sta facendo durante l'attesa.
+     *
+     * Il consumo si registra nel `finally`. Uno stop a metà esce da qui con
+     * un'eccezione, e quel giro è già pagato ad Anthropic: senza, `Budget` non
+     * lo vedrebbe, e il tetto mensile smetterebbe di contare la spesa fatta
+     * premendo «Ferma». È lo stesso errore che Personal Ticketing ha corretto
+     * il 21/08/2026 (`e044b13`).
+     *
+     * @param  array<int, array<string, mixed>>  $messages
+     * @param  array<int, array<string, mixed>>|null  $tools
+     * @param  (callable(string): void)|null  $onText
+     * @param  (callable(string): void)|null  $onToolStart
+     */
+    private function call(
+        Client $client,
+        string $model,
+        Topic $topic,
+        array $messages,
+        ?array $tools,
+        int $maxTokens,
+        ?callable $onText = null,
+        ?callable $onToolStart = null,
+    ): object {
+        $events = $client->messages->createStream(
+            model: $model,
+            maxTokens: $maxTokens,
+            system: $this->systemBlocks($topic),
+            messages: $messages,
+            tools: $tools,
+        );
+
+        $stato = ['blocks' => [], 'usage' => null, 'output' => 0, 'stopReason' => 'end_turn'];
+
+        try {
+            $this->assemble($events, $stato, $onText, $onToolStart);
+        } finally {
+            if ($stato['usage'] !== null) {
+                Budget::record('assistente', $model, $this->usage($stato));
+            }
+        }
+
+        return $this->turn($stato);
+    }
+
+    /**
+     * Ricompone i blocchi della risposta dagli eventi dello stream.
+     *
+     * Lo stato passa per riferimento perché il chiamante ne ha bisogno anche
+     * quando il ciclo si interrompe a metà: i token di input arrivano nel
+     * primo evento, e sono la parte grossa del conto.
+     *
+     * Legge `type` e non le classi dell'SDK, così si prova con eventi finti:
+     * la chiamata vera non si sostituisce, perché il servizio è `final`.
+     *
+     * @param  iterable<object>  $events
+     * @param  array<string, mixed>  $stato
+     * @param  (callable(string): void)|null  $onText
+     * @param  (callable(string): void)|null  $onToolStart
+     */
+    private function assemble(iterable $events, array &$stato, ?callable $onText = null, ?callable $onToolStart = null): void
+    {
+        foreach ($events as $event) {
+            switch ($event->type) {
+                case 'message_start':
+                    $stato['usage'] = $event->message->usage;
+                    break;
+
+                case 'content_block_start':
+                    $block = $event->contentBlock;
+
+                    $stato['blocks'][$event->index] = match ($block->type) {
+                        'text' => ['type' => 'text', 'text' => ''],
+                        // Il nome arriva PRIMA degli argomenti: si può dire
+                        // quale strumento sta partendo mentre li scrive.
+                        'tool_use' => ['type' => 'tool_use', 'id' => $block->id, 'name' => $block->name, 'json' => ''],
+                        // Il ragionamento va rimandato tale e quale nel giro
+                        // successivo, firma compresa, se no l'API rifiuta.
+                        'thinking' => ['type' => 'thinking', 'thinking' => '', 'signature' => ''],
+                        'redacted_thinking' => ['type' => 'redacted_thinking', 'data' => $block->data],
+                        default => null,
+                    };
+
+                    if ($stato['blocks'][$event->index] === null) {
+                        unset($stato['blocks'][$event->index]);
+                    } elseif ($block->type === 'tool_use' && $onToolStart !== null) {
+                        $onToolStart($block->name);
+                    }
+                    break;
+
+                case 'content_block_delta':
+                    $delta = $event->delta;
+                    $i = $event->index;
+
+                    if (! isset($stato['blocks'][$i])) {
+                        break;
+                    }
+
+                    if ($delta->type === 'text_delta') {
+                        $stato['blocks'][$i]['text'] .= $delta->text;
+
+                        if ($onText !== null) {
+                            $onText($delta->text);
+                        }
+                    } elseif ($delta->type === 'input_json_delta') {
+                        $stato['blocks'][$i]['json'] .= $delta->partialJSON;
+                    } elseif ($delta->type === 'thinking_delta') {
+                        $stato['blocks'][$i]['thinking'] .= $delta->thinking;
+                    } elseif ($delta->type === 'signature_delta') {
+                        $stato['blocks'][$i]['signature'] .= $delta->signature;
+                    }
+                    break;
+
+                case 'message_delta':
+                    $stato['stopReason'] = $event->delta->stopReason ?? $stato['stopReason'];
+                    $stato['output'] = (int) ($event->usage->outputTokens ?? 0);
+                    break;
+            }
+        }
+    }
+
+    /**
+     * Il consumo di una chiamata, rimesso insieme dai due eventi che lo portano.
+     *
+     * Su un giro interrotto `message_delta` non arriva, quindi l'output si
+     * stima dal testo già ricevuto (circa quattro caratteri a token). Meglio
+     * una riga approssimata che nessuna riga.
+     *
+     * @param  array<string, mixed>  $stato
+     */
+    private function usage(array $stato): object
+    {
+        $inizio = $stato['usage'];
+        $output = $stato['output'];
+
+        if ($output === 0) {
+            $caratteri = 0;
+
+            foreach ($stato['blocks'] as $blocco) {
+                $caratteri += mb_strlen((string) ($blocco['text'] ?? $blocco['json'] ?? $blocco['thinking'] ?? ''));
+            }
+
+            $output = (int) ceil($caratteri / 4);
+        }
+
+        return (object) [
+            'inputTokens' => (int) ($inizio->inputTokens ?? 0),
+            'outputTokens' => $output,
+            'cacheReadInputTokens' => (int) ($inizio->cacheReadInputTokens ?? 0),
+            'cacheCreationInputTokens' => (int) ($inizio->cacheCreationInputTokens ?? 0),
+        ];
+    }
+
+    /**
+     * La risposta ricomposta, nella forma che serve al ciclo.
+     *
+     * Una chiamata a uno strumento i cui argomenti non sono arrivati interi
+     * viene SCARTATA: mezzo JSON eseguirebbe lo strumento con argomenti
+     * mancanti, e un pasto registrato da mezza istruzione resta lì come dato.
+     *
+     * @param  array<string, mixed>  $stato
+     * @return object{content: array<int, array<string, mixed>>, text: string, toolUses: array<int, array{id: string, name: string, input: array<string, mixed>}>, stopReason: string}
+     */
+    private function turn(array $stato): object
+    {
+        $content = [];
+        $chiamate = [];
+        $testo = '';
+
+        $blocchi = $stato['blocks'];
+        ksort($blocchi);
+
+        foreach ($blocchi as $blocco) {
+            if ($blocco['type'] !== 'tool_use') {
+                $content[] = $blocco;
+
+                if ($blocco['type'] === 'text') {
+                    $testo .= $blocco['text'];
+                }
+
+                continue;
+            }
+
+            // Una stringa vuota è uno strumento senza argomenti, non uno
+            // troncato.
+            $input = json_decode($blocco['json'] === '' ? '{}' : $blocco['json'], true);
+
+            if (! is_array($input)) {
+                continue;
+            }
+
+            $content[] = ['type' => 'tool_use', 'id' => $blocco['id'], 'name' => $blocco['name'], 'input' => $input];
+            $chiamate[] = ['id' => $blocco['id'], 'name' => $blocco['name'], 'input' => $input];
+        }
+
+        return (object) [
+            'content' => $content,
+            'text' => $testo,
+            'toolUses' => $chiamate,
+            'stopReason' => (string) $stato['stopReason'],
+        ];
     }
 
     /**
@@ -256,30 +507,21 @@ class Runner
         array $steps,
         array $registry,
         int $riprese = 0,
+        ?callable $onText = null,
     ): array {
         $messages = $this->messaggiDiChiusura($messages);
 
         try {
             Budget::guard();
 
-            $response = $client->messages->create(
-                model: $model,
-                maxTokens: 2048,
-                system: $this->systemBlocks($topic),
-                messages: $messages,
-            );
-
-            Budget::record('assistente', $model, $response->usage);
-
-            $testo = '';
-
-            foreach ($response->content as $block) {
-                if ($block->type === 'text') {
-                    $testo .= $block->text;
-                }
-            }
-
-            $testo = trim($testo);
+            $testo = trim($this->call($client, $model, $topic, $messages, null, 2048, $onText)->text);
+        } catch (TurnStopped $stopped) {
+            /*
+             * «Ferma» non si inghiotte: nel catch generico qui sotto il turno
+             * risulterebbe concluso, e il testo di ripiego finirebbe sopra al
+             * resoconto che la persona stava leggendo.
+             */
+            throw $stopped->withChecked(trim($this->uscito) !== '' ? $this->checked(trim($this->uscito), $steps, $registry) : null, $steps);
         } catch (Throwable) {
             // Il tetto di spesa, la rete, l'API. Se anche il resoconto non
             // riesce, quello che è stato fatto va detto lo stesso: sparire
@@ -549,7 +791,7 @@ class Runner
         return [
             [
                 'type' => 'text',
-                'text' => $topic->staticPrompt(),
+                'text' => $topic->staticPrompt()."\n\n".self::FORMATO,
                 'cacheControl' => ['type' => 'ephemeral'],
             ],
             [
