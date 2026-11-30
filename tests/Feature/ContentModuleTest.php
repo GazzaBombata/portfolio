@@ -8,8 +8,9 @@ use App\Assistant\Tools\Content\UpdatePostTool;
 use App\Assistant\Topic;
 use App\Content\Channel;
 use App\Content\LinkedIn;
-use App\Content\MetricsCsv;
+use App\Content\MetricsImport;
 use App\Content\NotionExport;
+use App\Content\PostCheck;
 use App\Content\PostStatus;
 use App\Filament\Pages\ContentAssistant;
 use App\Filament\Pages\ContentBoard;
@@ -260,12 +261,100 @@ it('importa le statistiche da CSV abbinandole al link', function () {
     $csv = tempnam(sys_get_temp_dir(), 'csv');
     file_put_contents($csv, "Link;Impressioni;Reazioni;Commenti;Data\nhttps://lnkd.in/p/abc;1.234;40;3;20/11/2026\nhttps://lnkd.in/p/altro;5;1;0;20/11/2026\n");
 
-    $esito = app(MetricsCsv::class)->import($csv);
+    $esito = app(MetricsImport::class)->import($csv);
 
     expect($esito['imported'])->toBe(1)
         ->and($esito['unmatched'])->toBe(['https://lnkd.in/p/altro'])
         ->and($p->fresh()->latestImpressions())->toBe(1234)
-        ->and(ContentMetric::query()->first()->measured_on->toDateString())->toBe('2026-11-20');
+        ->and(ContentMetric::query()->first()->source)->toBe('csv')
+        ->and(ContentMetric::query()->first()->measured_on->isToday())->toBeTrue();
+});
+
+/**
+ * Un XLSX minimo con la stessa forma dell'export di LinkedIn: un primo foglio
+ * di riepilogo e un foglio «TOP POSTS» con due tabelle affiancate.
+ *
+ * @param  array<int, array<int, string>>  $righe
+ */
+function linkedinXlsx(array $righe): string
+{
+    $cella = fn (string $v, int $c, int $r): string => '<c r="'.chr(65 + $c).$r.'" t="inlineStr"><is><t>'.htmlspecialchars($v).'</t></is></c>';
+    $foglio = fn (array $rows): string => '<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+        .implode('', array_map(fn (array $row, int $i): string => '<row r="'.($i + 1).'">'.implode('', array_map(fn ($v, $c) => $v === '' ? '' : $cella($v, $c, $i + 1), $row, array_keys($row))).'</row>', $rows, array_keys($rows)))
+        .'</sheetData></worksheet>';
+
+    $path = tempnam(sys_get_temp_dir(), 'xlsx');
+    $zip = new ZipArchive;
+    $zip->open($path, ZipArchive::OVERWRITE);
+    $zip->addFromString('xl/workbook.xml', '<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets><sheet name="DISCOVERY" sheetId="1"/><sheet name="TOP POSTS" sheetId="2"/></sheets></workbook>');
+    $zip->addFromString('xl/worksheets/sheet1.xml', $foglio([['Overall Performance', '11/01/2026 - 11/28/2026'], ['Impressions', '12000']]));
+    $zip->addFromString('xl/worksheets/sheet2.xml', $foglio($righe));
+    $zip->close();
+
+    return $path;
+}
+
+it('legge l\'export XLSX di LinkedIn così com\'è, con le due tabelle affiancate', function () {
+    $lungo = contentPost(['title' => 'Con link lungo', 'status' => PostStatus::Published, 'published_at' => '2026-11-10 09:00']);
+    $lungo->channels()->create(['channel' => Channel::LinkedInPost, 'url' => 'https://www.linkedin.com/feed/update/urn:li:activity:111']);
+
+    // Nella board c'è il link breve: si abbina per data, ed è l'unico post di quel giorno.
+    $breve = contentPost(['title' => 'Con link breve', 'status' => PostStatus::Published, 'published_at' => '2026-11-18 08:30']);
+    $breve->channels()->create(['channel' => Channel::LinkedInPost, 'url' => 'https://lnkd.in/p/xyz']);
+
+    $xlsx = linkedinXlsx([
+        ['Maximum of 50 posts available to include in this list'],
+        ['Post URL', 'Post publish date', 'Engagements', '', 'Post URL', 'Post publish date', 'Impressions'],
+        ['https://www.linkedin.com/feed/update/urn:li:activity:111', '11/10/2026', '87', '', 'https://www.linkedin.com/feed/update/urn:li:activity:222', '11/18/2026', '4,210'],
+        ['https://www.linkedin.com/feed/update/urn:li:activity:222', '11/18/2026', '55', '', 'https://www.linkedin.com/feed/update/urn:li:activity:111', '11/10/2026', '3,005'],
+        ['https://www.linkedin.com/feed/update/urn:li:activity:999', '11/02/2026', '3', '', '', '', ''],
+    ]);
+
+    $esito = app(MetricsImport::class)->import($xlsx);
+
+    expect($esito['imported'])->toBe(2)
+        ->and($esito['unmatched'])->toBe(['https://www.linkedin.com/feed/update/urn:li:activity:999'])
+        ->and($lungo->fresh()->latestImpressions())->toBe(3005)
+        ->and($lungo->fresh()->latestInteractions())->toBe(87)
+        ->and($breve->fresh()->latestImpressions())->toBe(4210)
+        // Il link lungo prende il posto di quello breve: la prossima volta si abbina per link.
+        ->and($breve->fresh()->channel(Channel::LinkedInPost)->url)->toBe('https://www.linkedin.com/feed/update/urn:li:activity:222')
+        ->and(ContentMetric::query()->first()->source)->toBe('linkedin');
+});
+
+it('non abbina per data se quel giorno sono usciti due post', function () {
+    foreach (['Primo', 'Secondo'] as $t) {
+        contentPost(['title' => $t, 'status' => PostStatus::Published, 'published_at' => '2026-11-18 09:00'])
+            ->channels()->create(['channel' => Channel::LinkedInPost, 'url' => 'https://lnkd.in/p/'.$t]);
+    }
+
+    $xlsx = linkedinXlsx([
+        ['Post URL', 'Post publish date', 'Impressions'],
+        ['https://www.linkedin.com/feed/update/urn:li:activity:222', '11/18/2026', '100'],
+    ]);
+
+    expect(app(MetricsImport::class)->import($xlsx)['imported'])->toBe(0);
+});
+
+it('il controllo delle bozze conta quello che stile-testi vieta', function () {
+    $pulito = "Ho passato tre settimane in un magazzino senza manuali.\n\n".str_repeat('Ogni processo aveva una persona che lo conosceva a memoria e nessuno che lo avesse scritto. ', 10);
+    expect(PostCheck::run($pulito))->toBe([]);
+
+    $brutto = "Il gancio\nsu tre\nrighe.\n\nUn approccio fondamentale — davvero. Non è un gestionale, è un modo di lavorare. Commenta qui sotto! #a #b #c #d https://esempio.it";
+    $livelli = collect(PostCheck::run($brutto))->pluck('level', 'message');
+
+    expect($livelli->filter(fn ($l) => $l === 'error')->keys()->implode(' '))->toContain('commentare')->toContain('trattin')
+        ->and($livelli->keys()->implode(' '))->toContain('righe')->toContain('fondamentale')->toContain('contrapposizione')
+        ->toContain('hashtag')->toContain('link')->toContain('parole');
+});
+
+it('salva_bozza restituisce il controllo del testo all\'assistente', function () {
+    $p = contentPost();
+
+    $risultato = app(SaveDraftTool::class)->run(['post_id' => $p->id, 'testo' => 'Breve — troppo. Commenta!']);
+
+    expect($risultato->content)->toContain('DA CORREGGERE')
+        ->and($risultato->summary)->toContain('2 da correggere');
 });
 
 it('conta per le impressioni solo l\'ultima lettura di ogni canale', function () {
@@ -353,4 +442,13 @@ it('la chat dei contenuti porta solo i suoi strumenti e il profilo editoriale', 
         ->and($nomi)->not->toContain('registra_pasto', 'cerca_movimenti')
         ->and($nomi->duplicates())->toBeEmpty()
         ->and(Topic::Content->staticPrompt())->toContain('UNA domanda alla volta');
+});
+
+it('la scheda del post mostra il controllo del testo', function () {
+    $p = contentPost(['body' => 'Un testo breve — con un trattino.']);
+
+    Livewire::test(EditContentPost::class, ['record' => $p->getRouteKey()])
+        ->assertSuccessful()
+        ->assertSee('Controllo del testo')
+        ->assertSee('Da correggere');
 });

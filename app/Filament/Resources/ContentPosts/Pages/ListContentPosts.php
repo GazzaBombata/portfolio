@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\ContentPosts\Pages;
 
-use App\Content\MetricsCsv;
+use App\Content\MetricsImport;
 use App\Filament\Resources\ContentPosts\ContentPostResource;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
@@ -22,14 +22,14 @@ class ListContentPosts extends ListRecords
                 ->label('Importa statistiche')
                 ->icon('heroicon-o-arrow-up-tray')
                 ->color('gray')
-                ->modalDescription('Un CSV con una riga per post: il link del post e le colonne impressioni, reazioni, commenti, condivisioni, data. I nomi delle colonne vanno bene in italiano o in inglese.')
+                ->modalDescription('L\'export delle statistiche scaricato da LinkedIn (file XLSX, così com\'è), oppure un CSV con il link del post e le colonne impressioni, interazioni, reazioni, commenti, condivisioni, data di pubblicazione. I post si abbinano per link o, se il link non torna, per data.')
                 ->schema([
-                    FileUpload::make('file')->label('File CSV')->disk('local')->directory('content-imports')
-                        ->acceptedFileTypes(['text/csv', 'text/plain', 'application/vnd.ms-excel'])->required(),
+                    FileUpload::make('file')->label('Export XLSX o CSV')->disk('local')->directory('content-imports')
+                        ->acceptedFileTypes(['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/csv', 'text/plain', 'application/vnd.ms-excel'])->required(),
                 ])
                 ->action(function (array $data): void {
                     $path = Storage::disk('local')->path($data['file']);
-                    $esito = app(MetricsCsv::class)->import($path);
+                    $esito = app(MetricsImport::class)->import($path);
                     Storage::disk('local')->delete($data['file']);
 
                     Notification::make()

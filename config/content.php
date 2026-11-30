@@ -22,6 +22,24 @@ return [
     // Sotto questo numero di uscite programmate la settimana dopo, parte il promemoria.
     'weekly_target' => 2,
 
+    /*
+    | Il controllo delle bozze (App\Content\PostCheck). Le soglie di
+    | lunghezza vengono dai post LinkedIn pubblicati fino al 28/11/2026: su 48
+    | post la mediana è 240 parole, il 10% sta sotto 116 e il 10% sopra 378.
+    | Fuori da questo intervallo è un avviso, non un errore.
+    */
+    'checks' => [
+        'words_min' => 110,
+        'words_max' => 380,
+        'hook_lines_max' => 2,
+        'emoji_max' => 4,
+        'hashtag_max' => 3,
+        // Una richiesta di commento nel testo abbassa il post agli occhi di chi legge.
+        'forbidden' => ['commenta', 'commentate', 'scrivi nei commenti', 'scrivetemi nei commenti', 'fammi sapere nei commenti', 'lascia un commento'],
+        // Le parole che stile-testi.md vieta, cercate a macchina.
+        'ai_words' => ['fondamentale', 'cruciale', 'straordinario', 'rivoluzionario', 'rivoluzionare', 'potente', 'senza precedenti', 'incredibile', 'game changer', 'game-changer', 'punto di svolta', 'a portata di mano', 'la vera frontiera', 'al giorno d\'oggi', 'in un mondo in cui', 'nel panorama', 'sinergia', 'olistico', 'sbloccare', 'potenziare'],
+    ],
+
     'personal_ticketing' => [
         'url' => env('PERSONAL_TICKETING_URL'),
         // Token Sanctum con il solo permesso content:read.

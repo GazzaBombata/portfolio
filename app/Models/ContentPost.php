@@ -110,9 +110,13 @@ class ContentPost extends Model
     {
         $ultime = $this->metrics->sortByDesc('measured_on')->unique('channel');
 
-        $valori = $ultime->map(fn (ContentMetric $m): ?int => $m->reactions === null && $m->comments === null && $m->shares === null
-            ? null
-            : (int) $m->reactions + (int) $m->comments + (int) $m->shares)->filter(fn ($v) => $v !== null);
+        // Il totale dato dalla fonte vince sulla somma delle parti: LinkedIn conta
+        // fra le interazioni anche i clic, che le parti non hanno.
+        $valori = $ultime->map(fn (ContentMetric $m): ?int => match (true) {
+            $m->engagements !== null => $m->engagements,
+            $m->reactions === null && $m->comments === null && $m->shares === null => null,
+            default => (int) $m->reactions + (int) $m->comments + (int) $m->shares,
+        })->filter(fn ($v) => $v !== null);
 
         return $valori->isEmpty() ? null : (int) $valori->sum();
     }

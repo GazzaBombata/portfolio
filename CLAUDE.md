@@ -436,7 +436,14 @@ strani.
 - **Le impressioni di un post sono l'ultima lettura per canale, sommate fra i
   canali** (`ContentPost::latestImpressions()`). Le letture sono cumulative:
   sommarle tutte conterebbe la stessa impressione una volta per ogni giorno in
-  cui è stata letta.
+  cui è stata letta. L'export di LinkedIn si abbina per link e, se il link
+  non torna, per data, ma solo quando quel giorno è uscito un post solo: con
+  due post nello stesso giorno abbinare vorrebbe dire indovinare.
+- **Il controllo delle bozze è tarato sui post veri** (`App\Content\PostCheck`,
+  soglie in `config/content.php`). Le soglie del pacchetto da cui viene
+  l'idea (80-150 parole) avrebbero segnalato quasi tutti i post che hanno
+  funzionato, che stanno fra 150 e 430. Errore solo per le regole che non si
+  rompono (trattino lungo, richiesta di commento); il resto è un avviso.
 
 ## Comandi
 

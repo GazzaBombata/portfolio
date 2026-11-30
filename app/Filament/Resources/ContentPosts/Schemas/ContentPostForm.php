@@ -3,7 +3,9 @@
 namespace App\Filament\Resources\ContentPosts\Schemas;
 
 use App\Content\Channel;
+use App\Content\PostCheck;
 use App\Content\PostStatus;
+use App\Models\ContentPost;
 use App\Models\ContentProfile;
 use App\Models\ContentSource;
 use Filament\Forms\Components\DatePicker;
@@ -15,13 +17,35 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Html;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Illuminate\Support\HtmlString;
 
 class ContentPostForm
 {
+    private static function checks(string $testo, ?ContentPost $post): HtmlString
+    {
+        if (trim($testo) === '') {
+            return new HtmlString('');
+        }
+
+        $esiti = PostCheck::run($testo, $post);
+        $parole = PostCheck::words($testo);
+
+        if ($esiti === []) {
+            return new HtmlString('<p style="font-size:.875rem;color:var(--success-600)">Controllo del testo: nessun problema, '.$parole.' parole.</p>');
+        }
+
+        $righe = collect($esiti)->map(fn (array $e): string => '<li style="color:'.($e['level'] === 'error' ? 'var(--danger-600)' : 'var(--warning-700)').'">'
+            .($e['level'] === 'error' ? 'Da correggere: ' : 'Da guardare: ').e($e['message']).'</li>')->implode('');
+
+        return new HtmlString('<div style="font-size:.875rem"><p style="font-weight:500">Controllo del testo, '.$parole.' parole</p><ul style="list-style:disc;padding-left:1.25rem">'.$righe.'</ul></div>');
+    }
+
     public static function configure(Schema $schema): Schema
     {
         return $schema->components([
@@ -36,8 +60,10 @@ class ContentPostForm
                         Select::make('pillar')->label('Pilastro')->native(false)
                             ->options(fn (): array => collect(ContentProfile::current()->pillarList())->mapWithKeys(fn (string $p): array => [$p => $p])->all()),
                     ]),
-                    Textarea::make('body')->label('Testo')->rows(18)
+                    Textarea::make('body')->label('Testo')->rows(18)->live(onBlur: true)
                         ->helperText('Il testo comune a tutti i canali. Una versione diversa per un canale si scrive nella scheda Canali.'),
+                    // Si aggiorna quando si esce dal campo: a ogni tasto ricaricherebbe la pagina per niente.
+                    Html::make(fn (Get $get, ?ContentPost $record): HtmlString => self::checks((string) $get('body'), $record)),
                     Textarea::make('notes')->label('Note e angolo')->rows(3),
                 ]),
 
@@ -83,8 +109,10 @@ class ContentPostForm
                                 DatePicker::make('measured_on')->label('Rilevato il')->default(now())->required()->native(false),
                                 TextInput::make('source')->label('Fonte')->default('manuale'),
                             ]),
-                            Grid::make(4)->schema([
+                            Grid::make(5)->schema([
                                 TextInput::make('impressions')->label('Impressioni')->numeric()->minValue(0),
+                                TextInput::make('engagements')->label('Interazioni')->numeric()->minValue(0)
+                                    ->helperText('Il totale dato da LinkedIn'),
                                 TextInput::make('reactions')->label('Reazioni')->numeric()->minValue(0),
                                 TextInput::make('comments')->label('Commenti')->numeric()->minValue(0),
                                 TextInput::make('shares')->label('Condivisioni')->numeric()->minValue(0),

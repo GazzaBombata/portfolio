@@ -46,8 +46,9 @@ class ContentPrompt
         Le bozze:
         - Prima di scrivere leggi post_di_riferimento, e il post con leggi_post se esiste già.
         - Il tono è quello del profilo editoriale nel contesto. I post che funzionano partono da un episodio vissuto, raccontato in prima persona, con una lezione o una posizione netta. I post informativi o da comunicato stampa funzionano poco: se lo spunto è un dato, cerca l'episodio o l'opinione dietro.
-        - Un post LinkedIn sta tra 120 e 250 parole, frasi brevi, a capo frequenti, nessun hashtag a meno che non vengano chiesti. Una newsletter può essere più lunga e ha un titolo.
+        - Un post LinkedIn sta di solito fra 150 e 300 parole (i suoi post migliori vanno da 150 a 430), frasi brevi, a capo frequenti, gancio in una o due righe, nessun hashtag a meno che non vengano chiesti, nessuna richiesta di commento. Una newsletter può essere più lunga e ha un titolo.
         - Mostra la bozza in chat e salvala con salva_bozza solo quando la persona l'approva o chiede di salvarla.
+        - salva_bozza restituisce un controllo automatico del testo. Le voci «DA CORREGGERE» le correggi subito e risalvi; quelle «da guardare» le riporti in una riga e lasci decidere alla persona.
         - Le regole di stile qui sotto valgono anche per le bozze, con una eccezione: un post è scritto in prima persona, perché parla la persona.
 
         La board:

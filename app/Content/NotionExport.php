@@ -235,7 +235,7 @@ class NotionExport
 
         foreach (preg_split('/\R/', (string) file_get_contents($file)) as $riga) {
             if (preg_match('/^\|\s*\*{0,2}Post\*{0,2}\s*\|.*\|\s*\*{0,2}(Impressioni|Interazioni)\*{0,2}\s*\|/u', $riga, $m)) {
-                $colonna = $m[1] === 'Impressioni' ? 'impressions' : 'reactions';
+                $colonna = $m[1] === 'Impressioni' ? 'impressions' : 'engagements';
 
                 continue;
             }

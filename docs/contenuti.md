@@ -61,10 +61,19 @@ pubblicazione si ferma con un errore leggibile sul canale: si ricollega con
 lo stesso pulsante.
 
 Le statistiche dei post personali non sono fra i permessi a configurazione
-libera di LinkedIn. Si inseriscono nella scheda del post o si importano da
-CSV dalla tabella «Tutti i post»: una riga per post con il link e le colonne
-impressioni, reazioni, commenti, condivisioni, data (nomi in italiano o
-inglese, separatore virgola o punto e virgola).
+libera di LinkedIn. Si importano dalla tabella «Tutti i post» →
+«Importa statistiche», caricando l'export XLSX di LinkedIn così com'è
+(Analisi → Contenuti → Esporta). Il foglio dei post migliori ha due tabelle
+affiancate, interazioni e impressioni: si leggono tutte e due. In alternativa
+va bene un CSV con il link del post e le colonne impressioni, interazioni,
+reazioni, commenti, condivisioni, data di pubblicazione.
+
+Un post si abbina per link. Nella board molti link sono quelli brevi
+(`lnkd.in`) importati da Notion, mentre l'export usa quelli lunghi: in quel
+caso si abbina per data di pubblicazione, ma solo se quel giorno su LinkedIn
+è uscito un post solo. Dopo l'abbinamento il link lungo sostituisce quello
+breve. Ogni import è una lettura con la data del giorno: le letture si
+accumulano e la scheda del post mostra l'ultima.
 
 ### Personal Ticketing
 
@@ -84,6 +93,26 @@ I tre comandi pianificati richiedono il cron di Laravel. Su Forge: sito →
 Scheduler → `php8.4 /home/giorgiogiotto/giorgiogiotto.it/current/artisan schedule:run`
 ogni minuto, come utente `giorgiogiotto`. Il percorso esatto va verificato
 sul server.
+
+## Controllo delle bozze
+
+`App\Content\PostCheck` conta quello che si può contare: lunghezza, righe del
+gancio, richieste di commento, parole e trattini lunghi vietati da
+`stile-testi.md`, contrapposizioni del tipo «non è X, è Y», emoji, hashtag,
+link nel testo, numeri in un post senza fonti. Gira sulla scheda del post,
+sotto il testo, e dentro `salva_bozza`, così l'assistente corregge prima di
+mostrare la bozza.
+
+Le soglie stanno in `config/content.php` (`checks`) e vengono dai post
+pubblicati fino al 28/11/2026: su 48 post LinkedIn la mediana è 240 parole,
+il 10% sta sotto 116 e il 10% sopra 378. Passato sugli stessi 48 post, il
+controllo non segnala niente su 20. Le segnalazioni più frequenti sono il
+link nel testo (11) e la contrapposizione (10): sono post scritti prima che
+la regola esistesse.
+
+L'idea viene dal pacchetto «Team LinkedIn» (script `controlla_post.py`), qui
+riscritta e tarata sui dati propri. Dello stesso pacchetto si è ripreso anche
+il modo di leggere l'export XLSX di LinkedIn.
 
 ## Import da Notion in produzione
 

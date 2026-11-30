@@ -6,6 +6,7 @@ use App\Assistant\ChangesSomething;
 use App\Assistant\Tool;
 use App\Assistant\ToolResult;
 use App\Content\Channel;
+use App\Content\PostCheck;
 use App\Content\PostStatus;
 use App\Models\ContentPost;
 
@@ -69,11 +70,13 @@ class SaveDraftTool implements ChangesSomething, Tool
 
         $post->save();
 
-        $parole = str_word_count(strip_tags($input['testo']));
+        $parole = PostCheck::words($input['testo']);
+        $errori = collect(PostCheck::run($input['testo'], $post))->where('level', 'error')->count();
 
         return ToolResult::ok(
-            "Bozza salvata sul post {$post->id} ({$parole} parole".($canale ? ", versione per {$canale->label()}" : '').'). Stato: '.$post->status->label().'.',
-            "Bozza: {$post->title}",
+            "Bozza salvata sul post {$post->id} ({$parole} parole".($canale ? ", versione per {$canale->label()}" : '').'). Stato: '.$post->status->label().".\n"
+                .PostCheck::summary($input['testo'], $post),
+            "Bozza: {$post->title}".($errori > 0 ? " · {$errori} da correggere" : ''),
         );
     }
 }

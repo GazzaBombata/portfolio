@@ -18,7 +18,7 @@ class ContentMetric extends Model
 {
     use BelongsToUser;
 
-    protected $fillable = ['content_post_id', 'channel', 'measured_on', 'impressions', 'reactions', 'comments', 'shares', 'source'];
+    protected $fillable = ['content_post_id', 'channel', 'measured_on', 'impressions', 'engagements', 'reactions', 'comments', 'shares', 'source'];
 
     protected function casts(): array
     {

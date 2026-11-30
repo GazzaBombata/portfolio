@@ -44,13 +44,13 @@
         .cc-day, .cc-total { background: white; min-height: 5.5rem; padding: .35rem; display: flex; flex-direction: column; gap: .25rem; }
         .dark .cc-head { background: rgb(255 255 255 / .06); }
         .dark .cc-day, .dark .cc-total { background: rgb(24 24 27); }
-        .cc-today { outline: 2px solid rgb(var(--primary-500)); outline-offset: -2px; }
+        .cc-today { outline: 2px solid var(--primary-500); outline-offset: -2px; }
         .cc-date { font-size: .7rem; opacity: .55; }
         .cc-total { align-items: center; justify-content: center; font-weight: 600; }
         .cc-low { background: rgb(254 243 199); color: rgb(146 64 14); }
         .cc-post { display: inline-block; font-size: .72rem; line-height: 1.25; padding: .15rem .35rem; border-radius: .35rem; border-left: 3px solid; }
         .cc-published { border-color: rgb(22 163 74); background: rgb(22 163 74 / .08); }
-        .cc-scheduled { border-color: rgb(var(--primary-500)); background: rgb(var(--primary-500) / .08); }
+        .cc-scheduled { border-color: var(--primary-500); background: color-mix(in oklab, var(--primary-500) 8%, transparent); }
         .cc-review { border-color: rgb(217 119 6); background: rgb(217 119 6 / .08); }
         .cc-draft { border-color: rgb(37 99 235); background: rgb(37 99 235 / .08); }
         .cc-legend { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; font-size: .8rem; opacity: .8; }

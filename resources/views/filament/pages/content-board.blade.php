@@ -49,7 +49,7 @@
 
     <style>
         .cb-weeks { display: flex; flex-wrap: wrap; gap: .5rem; }
-        .cb-week { font-size: .85rem; padding: .25rem .6rem; border-radius: .5rem; background: rgb(var(--gray-100, 243 244 246)); }
+        .cb-week { font-size: .85rem; padding: .25rem .6rem; border-radius: .5rem; background: var(--gray-100); }
         .cb-week--low { background: rgb(254 243 199); color: rgb(146 64 14); }
         .dark .cb-week { background: rgb(255 255 255 / .06); }
         .dark .cb-week--low { background: rgb(146 64 14 / .35); color: rgb(254 243 199); }
