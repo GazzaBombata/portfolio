@@ -3,7 +3,9 @@
 Sito personale di Giorgio Giotto: una landing pubblica più un pannello privato
 per **tracciare le spese** (import degli estratti conto) e la **salute** (sonno,
 allenamenti, pasti, acqua, peso), con un assistente che registra e interroga i
-dati in linguaggio naturale.
+dati in linguaggio naturale. Dal 29/11/2026 c'è anche il modulo **contenuti**
+(post LinkedIn e newsletter Substack, intervista settimanale con l'assistente,
+archivio pubblico su `/contenuti`): vedi `docs/contenuti.md`.
 
 ## Stack
 
@@ -157,7 +159,8 @@ strani.
   strumenti (2.438 token) più il prompt, non la conversazione — che era già
   tagliata a dodici messaggi. Un consulente che non può toccare i pasti non ha
   motivo di portarsi dietro come si registrano. Chat spese: 4 strumenti. Chat
-  salute: 14.
+  salute: 14. Dal 29/11/2026 c'è una terza conversazione, contenuti, con 8
+  strumenti e il profilo editoriale nel blocco variabile.
 - **Il prompt di sistema è spezzato in due blocchi**: uno statico (istruzioni e
   regole del dominio) marcato `cacheControl`, uno variabile (la data di oggi,
   il profilo, le categorie). L'ordine in cui l'API costruisce il prompt è
@@ -192,14 +195,40 @@ strani.
   thinking **non** è la voce grossa: disattivarlo cambiava pochi centesimi di
   centesimo, quindi resta acceso.
 - **Il modello si sceglie dalla chat, e il cancello è il prezzo.** Il menu in
-  alto offre solo gli id che stanno in `App\Ai\Pricing`: un modello senza
+  alto nasce dalle etichette di `ai.assistant_models`, filtrate da
+  `App\Ai\Pricing`: un'etichetta senza prezzo non compare, e un prezzo senza
+  etichetta autorizza la spesa senza offrire il modello. Così un modello vecchio
+  esce dal menu senza perdere il prezzo, che servirebbe ancora alle chat che ci
+  girano sopra (Personal Ticketing, `2c0c9aa`). Un modello senza
   prezzo non è «gratis», è una chiamata rifiutata prima di spendere un token
   (`ensurePriced`). Quindi far comparire un modello nuovo nel menu è un gesto
   deliberato di una persona, non una conseguenza dell'uscita del modello. Quelli
   disponibili sull'account ma non prezzati si vedono come promemoria accanto al
   menu, senza essere accesi. La scelta viene registrata su ogni risposta
-  (`assistant_messages.model`): se una risposta è secca o sbagliata, la prima
-  domanda utile è su quale modello girava.
+  (`assistant_messages.model`) e si legge sotto la risposta: se una risposta è
+  secca o sbagliata, la prima domanda utile è su quale modello girava.
+- **La risposta si scrive nella sua riga mentre arriva** (`App\Assistant\TurnStream`,
+  portato da Personal Ticketing). Il job chiama il modello in streaming e ogni
+  250 ms versa testo e strumenti in `assistant_messages`; la pagina ricarica
+  ogni 750 ms. Il chip di uno strumento compare quando il modello lo apre, prima
+  degli argomenti. La stessa riga porta lo stop: quando non è più `pending` il
+  turno lancia `TurnStopped` e tiene il testo già uscito, **dopo** `checked()`,
+  altrimenti «Ferma» lascerebbe a schermo un «l'ho registrato» mai successo.
+  Tre punti da non togliere. Il consumo si registra in un `finally`, perché un
+  giro fermato è già pagato e il tetto mensile deve vederlo. L'ultima scrittura
+  del job è condizionata allo stato, perché uno stop caduto fra due scritture
+  non fa scattare l'eccezione e la riga tornerebbe `done`. Una riga `pending`
+  più vecchia di sei minuti non tiene più la pagina in attesa: è un worker
+  fermo, e lo si dice.
+- **Un messaggio scritto mentre l'assistente risponde aspetta, e si vede che
+  aspetta** (`Assistant::$queued`). Prima partiva subito e apriva un secondo
+  turno sulla stessa conversazione, con due job a scrivere la storia insieme.
+  Parte appena il turno finisce o appena lo si ferma.
+- **Le risposte sono markdown, con un «Copia» su ogni tabella e ogni blocco**
+  (`App\Assistant\ChatMarkdown`). I pulsanti si aggiungono lato server perché la
+  ricarica di Livewire cancellerebbe quelli aggiunti da uno script. La regola
+  sul formato sta in `Runner::FORMATO`, in coda al blocco statico e quindi in
+  cache: tabelle per i dati a colonne, ```text per i testi da incollare.
 - **Il secondo fattore non si ridigita per sette giorni sullo stesso
   dispositivo** (`App\Auth\TrustedDevices`). Il cookie si emette SOLO nel
   login in cui la sfida è stata davvero superata: riemetterlo anche negli
@@ -391,6 +420,31 @@ strani.
   solo dove non c'è, o dove quella colonna ospita un obiettivo scritto a mano,
   che è un altro numero.
 
+- **Un post diventa Pubblicato solo con il suo link.** Lo fanno la
+  pubblicazione su LinkedIn, il feed RSS di Substack e l'azione «Segna come
+  pubblicato», che chiede l'URL. La board e l'assistente non possono: uno stato
+  Pubblicato senza link è un post che l'archivio mostra e che nessuno ha visto
+  uscire. Allo stesso modo la pubblicazione automatica parte solo con la spunta
+  sul canale, e dopo un errore si spegne da sola: riprovare in automatico un
+  post rifiutato rischia di pubblicarlo due volte.
+- **Gli spunti dalle riunioni arrivano già anonimi da Personal Ticketing.** Il
+  filtro sta là, dove si sa quale cliente c'è dietro una riunione; qui arrivano
+  solo tema, angolo e pilastro (`App\Content\PersonalTicketing`). Le
+  trascrizioni delle call con Scaling Tales non stanno nel repository: il
+  prompt (`App\Content\ContentPrompt`) ne contiene solo qualche domanda
+  riscritta. Se Personal Ticketing non risponde, l'intervista va avanti senza.
+- **Le impressioni di un post sono l'ultima lettura per canale, sommate fra i
+  canali** (`ContentPost::latestImpressions()`). Le letture sono cumulative:
+  sommarle tutte conterebbe la stessa impressione una volta per ogni giorno in
+  cui è stata letta. L'export di LinkedIn si abbina per link e, se il link
+  non torna, per data, ma solo quando quel giorno è uscito un post solo: con
+  due post nello stesso giorno abbinare vorrebbe dire indovinare.
+- **Il controllo delle bozze è tarato sui post veri** (`App\Content\PostCheck`,
+  soglie in `config/content.php`). Le soglie del pacchetto da cui viene
+  l'idea (80-150 parole) avrebbero segnalato quasi tutti i post che hanno
+  funzionato, che stanno fra 150 e 430. Errore solo per le regole che non si
+  rompono (trattino lungo, richiesta di commento); il resto è un avviso.
+
 ## Comandi
 
 ```bash
@@ -406,6 +460,12 @@ DB_HOST=127.0.0.1 DB_PORT=$FORWARD_DB_PORT REDIS_HOST=127.0.0.1 REDIS_PORT=$FORW
   php artisan test tests/Browser
 sail artisan queue:work        # serve all'assistente
 
+# Contenuti
+sail artisan content:import-notion <zip> --user=<email>   # import della board Notion
+sail artisan content:publish-due                         # LinkedIn, ogni 15 minuti
+sail artisan content:sync-substack                       # link dal feed RSS
+sail artisan content:remind-cadence                      # promemoria del venerdì
+
 # Spese
 sail artisan finance:import <file> --profile=<id>   # importa un estratto
 sail artisan finance:transfers                      # riconosce i giroconti
@@ -418,5 +478,6 @@ sail artisan finance:ai-categorise                  # il modello prende la coda
 | Documento | Contiene |
 |---|---|
 | **CLAUDE.md** (questo) | stack, convenzioni, decisioni |
+| `docs/contenuti.md` | modulo contenuti: configurazione, LinkedIn, Personal Ticketing, import da Notion |
 | `docs/deploy.md` | produzione, il server condiviso con TrackFlow, le trappole già pagate |
 | `docs/prossimi-lavori.md` | quello che è rimasto aperto, in ordine |
