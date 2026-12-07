@@ -117,13 +117,14 @@ class ContentPrompt
             $righe[] = match ($intervista->digest_status) {
                 'ready' => 'Personal Ticketing non ha trovato spunti per questo periodo.',
                 'skipped' => 'Personal Ticketing non è configurato: niente spunti.',
+                'pending' => 'Gli spunti di Personal Ticketing sono in preparazione: arrivano fra qualche minuto e compariranno qui. Intanto si parla d\'altro; non dire che mancano.',
                 default => 'Spunti da Personal Ticketing non disponibili'.($intervista->digest_error ? ': '.$intervista->digest_error : '').'.',
             };
 
             return implode("\n", $righe);
         }
 
-        $righe[] = 'Spunti da Personal Ticketing ('.$spunti->count().'):';
+        $righe[] = 'Spunti da Personal Ticketing ('.$spunti->count().'). Ognuno ha una scheda con contesto, fatti, precedenti, tesi possibili e domande: usala per fare domande precise, una alla volta. La scheda contiene nomi e dettagli veri: servono a te per capire, ma nel testo dei post non vanno nomi di clienti o persone se Giorgio non lo dice.';
 
         foreach ($spunti as $i => $s) {
             $dettagli = array_filter([
@@ -132,7 +133,12 @@ class ContentPrompt
                 $s->payload['event_date'] ?? null,
             ]);
 
+            $righe[] = '';
             $righe[] = ($i + 1).'. '.$s->title.($s->excerpt ? ' — '.$s->excerpt : '').($dettagli ? ' ('.implode(', ', $dettagli).')' : '');
+
+            if (filled($s->payload['dossier'] ?? null)) {
+                $righe[] = "<scheda>\n".Str::limit(trim((string) $s->payload['dossier']), 9000)."\n</scheda>";
+            }
         }
 
         return implode("\n", $righe);

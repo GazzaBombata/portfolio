@@ -452,9 +452,11 @@ strani.
   di LinkedIn su `content_accounts`. In env avrebbe dato le riunioni di uno
   all'intervista dell'altro. Le costanti legate al codice (versione dell'API
   di LinkedIn, soglie del controllo delle bozze) restano in `config/`.
-- **Gli spunti dalle riunioni arrivano già anonimi da Personal Ticketing.** Il
-  filtro sta là, dove si sa quale cliente c'è dietro una riunione; qui arrivano
-  solo tema, angolo e pilastro (`App\Content\PersonalTicketing`). Le
+- **Gli spunti dalle riunioni arrivano da Personal Ticketing con una scheda
+  ciascuno, non anonima** (dal 07/12/2026, decisione di Giorgio: le idee anonime
+  di due righe non bastavano per scrivere). I nomi si tolgono quando si scrive
+  il post. Il digest richiede minuti: lo ritira `FetchDigestJob`, non
+  l'intervista (`App\Content\PersonalTicketing`). Le
   trascrizioni delle call con Scaling Tales non stanno nel repository: il
   prompt (`App\Content\ContentPrompt`) ne contiene solo qualche domanda
   riscritta. Se Personal Ticketing non risponde, l'intervista va avanti senza.

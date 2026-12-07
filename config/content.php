@@ -37,12 +37,6 @@ return [
         'ai_words' => ['fondamentale', 'cruciale', 'straordinario', 'rivoluzionario', 'rivoluzionare', 'potente', 'senza precedenti', 'incredibile', 'game changer', 'game-changer', 'punto di svolta', 'a portata di mano', 'la vera frontiera', 'al giorno d\'oggi', 'in un mondo in cui', 'nel panorama', 'sinergia', 'olistico', 'sbloccare', 'potenziare'],
     ],
 
-    'personal_ticketing' => [
-        // Ogni quanti secondi si richiede il digest mentre è in preparazione, e per quanto.
-        'poll_every' => 5,
-        'poll_for' => 120,
-    ],
-
     'linkedin' => [
         'client_id' => env('LINKEDIN_CLIENT_ID'),
         'client_secret' => env('LINKEDIN_CLIENT_SECRET'),

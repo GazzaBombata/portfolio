@@ -48,8 +48,9 @@ Il token di Personal Ticketing sta sul profilo e non nell'env perché apre le
 riunioni e le email di una persona sola: in env avrebbe dato gli spunti di
 quella persona all'intervista di chiunque usi il pannello.
 
-La versione dell'API di LinkedIn e i tempi di attesa del digest stanno in
-`config/content.php`: vanno insieme al codice e si cambiano con un commit.
+La versione dell'API di LinkedIn sta in `config/content.php`: va insieme al
+codice e si cambia con un commit. I tempi di attesa del digest stanno in
+`App\Jobs\FetchDigestJob`.
 
 ### S3
 
@@ -92,11 +93,21 @@ accumulano e la scheda del post mostra l'ultima.
 ### Personal Ticketing
 
 Il token si genera in Personal Ticketing con il permesso `content:read` e si
-incolla nel «Profilo editoriale». giorgiogiotto.it chiama `POST /api/content-digests` all'avvio dell'intervista
-e poi `GET /api/content-digests/{id}` ogni 5 secondi, per al massimo 120
-secondi. Il digest contiene solo tema, angolo, pilastro e tipo di fonte;
-trascrizioni ed email restano in Personal Ticketing, che esclude i clienti
-segnati e scarta gli spunti con nomi riconoscibili.
+incolla nel «Profilo editoriale». All'avvio dell'intervista giorgiogiotto.it
+chiama `POST /api/content-digests` con i pilastri, il profilo editoriale e i
+titoli degli ultimi 30 post. Poi `FetchDigestJob` chiama
+`GET /api/content-digests/{id}` ogni 30 secondi, per al massimo mezz'ora.
+L'intervista intanto comincia dal resto, e gli spunti entrano nel contesto
+appena arrivano.
+
+Dal 07/12/2026 Personal Ticketing sceglie da tre a cinque argomenti con Opus
+5.5, uno per fonte, e per ciascuno scrive una **scheda**: contesto, fatti,
+dettagli, problema di fondo, precedenti degli ultimi dodici mesi, tesi
+possibili, obiezioni, domande per l'intervista. La scheda **non è anonima**: ha
+nomi e dettagli veri, che si tolgono quando si scrive il post. Si salva in
+`content_sources.payload.dossier`, si legge nella pagina «Interviste» e va nel
+contesto dell'intervista. Personal Ticketing continua a escludere i clienti
+segnati.
 
 Se Personal Ticketing non risponde, l'intervista va avanti senza spunti e lo
 dice in una riga.
