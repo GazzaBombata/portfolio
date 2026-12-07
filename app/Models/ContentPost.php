@@ -20,6 +20,24 @@ class ContentPost extends Model
         'is_reference', 'is_public', 'attachments', 'content_interview_id', 'notion_key',
     ];
 
+    /** Le estensioni che l'archivio pubblico mostra come immagini. */
+    public const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+
+    /**
+     * Gli allegati che sono immagini, nell'ordine in cui stanno sul post.
+     * Video, PDF e presentazioni restano nel pannello: l'archivio pubblico
+     * mostra quello che su LinkedIn si vedeva sotto il testo.
+     *
+     * @return array<int, string>
+     */
+    public function images(): array
+    {
+        return array_values(array_filter(
+            (array) $this->attachments,
+            fn ($path): bool => is_string($path) && in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), self::IMAGE_EXTENSIONS, true),
+        ));
+    }
+
     protected function casts(): array
     {
         return [

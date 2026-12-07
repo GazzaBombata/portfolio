@@ -385,6 +385,52 @@ it('l\'archivio pubblico mostra i pubblicati, i più letti in alto, e niente del
     expect(Auth::check())->toBeFalse();
 });
 
+it('la homepage mostra i più letti e gli ultimi post dell\'archivio', function () {
+    ContentProfile::current()->update(['public_archive' => true]);
+    $letto = contentPost(['title' => 'Il più letto', 'status' => PostStatus::Published, 'published_at' => now()->subDays(5), 'body' => 'x']);
+    $letto->metrics()->create(['channel' => Channel::LinkedInPost, 'measured_on' => now(), 'impressions' => 5000]);
+    contentPost(['title' => 'Uscito ieri', 'status' => PostStatus::Published, 'published_at' => now()->subDay(), 'body' => 'x']);
+    contentPost(['title' => 'Bozza segreta', 'status' => PostStatus::Draft, 'body' => 'x']);
+
+    Auth::logout();
+
+    $this->get('/')->assertOk()
+        ->assertSee('I più letti')->assertSee('Il più letto')->assertSee('5.000 impressioni')
+        ->assertSee('Gli ultimi')->assertSee('Uscito ieri')
+        ->assertSee('Tutti i post (2)')
+        ->assertDontSee('Bozza segreta');
+
+    expect(Auth::check())->toBeFalse();
+});
+
+it('l\'archivio mostra le immagini dei post pubblici e nient\'altro', function () {
+    ContentProfile::current()->update(['public_archive' => true]);
+    Storage::disk('local')->put('content/a/foto.png', 'png');
+    Storage::disk('local')->put('content/a/deck.pdf', 'pdf');
+    Storage::disk('local')->put('content/b/segreta.png', 'png');
+
+    $post = contentPost(['title' => 'Con foto', 'status' => PostStatus::Published, 'published_at' => now(), 'body' => 'x', 'attachments' => ['content/a/deck.pdf', 'content/a/foto.png']]);
+    $bozza = contentPost(['title' => 'Bozza', 'status' => PostStatus::Draft, 'body' => 'x', 'attachments' => ['content/b/segreta.png']]);
+
+    Auth::logout();
+
+    $this->get('/contenuti/'.$post->slug)->assertOk()
+        ->assertSee(route('content.archive.image', [$post->slug, 0]))
+        ->assertSee('og:image', false);
+
+    $this->get(route('content.archive.image', [$post->slug, 0]))->assertOk()->assertHeader('Cache-Control', 'max-age=604800, public');
+    // Il PDF non è fra le immagini, quindi l'indice 1 non esiste.
+    $this->get(route('content.archive.image', [$post->slug, 1]))->assertNotFound();
+    $this->get(route('content.archive.image', [$bozza->slug, 0]))->assertNotFound();
+});
+
+it('senza archivio pubblico la homepage resta e i post spariscono', function () {
+    contentPost(['title' => 'Uscito ieri', 'status' => PostStatus::Published, 'published_at' => now()->subDay(), 'body' => 'x']);
+    Auth::logout();
+
+    $this->get('/')->assertOk()->assertSee('Giorgio Giotto')->assertDontSee('Uscito ieri')->assertDontSee('Tutti i post');
+});
+
 it('senza la spunta sul profilo l\'archivio non esiste', function () {
     Auth::logout();
     $this->get('/contenuti')->assertNotFound();

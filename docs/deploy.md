@@ -21,7 +21,11 @@ produzione di un'altra applicazione. Due conseguenze pratiche:
    il deploy dovesse incontrare l'OOM killer, la vittima probabile è `mysqld`.
    Per questo **gli asset compilati stanno nel repo** (`public/build` è
    versionato) e lo script di deploy **non deve contenere `npm run build`**:
-   si builda in locale con `sail npm run build` e si committa il risultato.
+   si builda in locale con `npm run build` **sul Mac**, non in Sail, e si
+   committa il risultato. `node_modules` è installato dal Mac e ha i binari di
+   macOS: dentro il container Linux la build fallisce su
+   `@rolldown/binding-linux-arm64-gnu`, e lo fa con un errore che passa
+   inosservato se l'output è nascosto.
 
 ### Isolamento
 

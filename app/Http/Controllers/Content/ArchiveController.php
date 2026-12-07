@@ -8,6 +8,7 @@ use App\Models\ContentProfile;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 /**
@@ -46,13 +47,45 @@ class ArchiveController extends Controller
         ]));
     }
 
+    /**
+     * Un'immagine di un post pubblico. Il bucket è privato, quindi passa da
+     * qui: solo i post che l'archivio mostra, e solo le immagini. Un indirizzo
+     * firmato di S3 scadrebbe, e una pagina condivisa su LinkedIn o salvata da
+     * un motore di ricerca resterebbe con l'immagine rotta.
+     */
+    public function image(string $slug, int $index): Response
+    {
+        $path = $this->asOwner(function () use ($slug, $index): ?string {
+            $post = $this->published()->where('slug', $slug)->first();
+
+            return $post?->images()[$index] ?? null;
+        });
+
+        abort_if($path === null, 404);
+
+        $disco = Storage::disk(config('content.disk'));
+        abort_unless($disco->exists($path), 404);
+
+        return response($disco->get($path), 200, [
+            'Content-Type' => $disco->mimeType($path) ?: 'application/octet-stream',
+            // Un'immagine pubblicata non cambia: una settimana di cache toglie
+            // al server una lettura da S3 per ogni visita.
+            'Cache-Control' => 'public, max-age=604800',
+        ]);
+    }
+
     private function published(): Builder
     {
         return ContentPost::query()->published()->where('is_public', true)->whereNotNull('published_at')->whereNotNull('body');
     }
 
-    /** @param callable(): View $render */
-    private function asOwner(callable $render): Response
+    /**
+     * @template T
+     *
+     * @param  callable(): T  $render
+     * @return T|Response
+     */
+    private function asOwner(callable $render): mixed
     {
         $owner = ContentProfile::archiveOwner();
 
@@ -64,7 +97,9 @@ class ArchiveController extends Controller
 
         try {
             // Si rende qui dentro: fuori, senza utente, le relazioni non caricate tornerebbero vuote.
-            return response($render()->render());
+            $risultato = $render();
+
+            return $risultato instanceof View ? response($risultato->render()) : $risultato;
         } finally {
             Auth::forgetGuards();
         }

@@ -12,7 +12,7 @@
     <meta property="og:description" content="Lavoro tra business, operations e IT su processi complessi e sistemi che non si parlano tra loro.">
     <meta property="og:type" content="profile">
     <meta property="og:url" content="https://giorgiogiotto.it">
-    <meta property="og:image" content="https://giorgiogiotto.it/icons/icon-512.png">
+    <meta property="og:image" content="https://giorgiogiotto.it/images/giorgio-giotto-640.jpg">
     <meta name="twitter:card" content="summary">
 
     {{-- Icone.
@@ -42,11 +42,13 @@
              arriva da LinkedIn o dalla newsletter e vuole capire in tre
              secondi se sono la persona giusta. --}}
         <header class="pt-20 pb-16 sm:pt-28">
-            {{-- La foto tornerà qui quando ce n'è una decente: l'unica
-                 disponibile è 90×90, cioè sfocata su qualunque schermo
-                 moderno, e una foto sgranata su una pagina che parla di
-                 competenza dice la cosa sbagliata prima di ogni parola. --}}
-            <h1 class="text-4xl font-bold tracking-tight sm:text-5xl">Giorgio Giotto</h1>
+            <div class="flex items-center gap-5 sm:gap-6">
+                <img src="/images/giorgio-giotto-320.jpg"
+                     srcset="/images/giorgio-giotto-320.jpg 1x, /images/giorgio-giotto-640.jpg 2x"
+                     alt="Giorgio Giotto" width="112" height="112"
+                     class="h-20 w-20 shrink-0 rounded-full object-cover ring-1 ring-black/10 sm:h-28 sm:w-28">
+                <h1 class="text-4xl font-bold tracking-tight sm:text-5xl">Giorgio Giotto</h1>
+            </div>
 
             <p class="mt-3 text-lg text-[#1a5490] font-medium">
                 IT Project Manager · Founder di
@@ -189,6 +191,47 @@
              seconda lista. --}}
         <section class="py-16">
             <h2 class="text-sm font-semibold uppercase tracking-widest text-[#8a8a84]">Scrivo</h2>
+
+            {{-- I post dell'archivio: i più letti, poi gli ultimi usciti.
+                 Senza archivio pubblico la parte sparisce e resta la
+                 newsletter. --}}
+            @if ($total > 0)
+                @if ($featured->isNotEmpty())
+                    <p class="mt-8 text-sm font-medium text-[#3d3d3a]">I più letti</p>
+                    <div class="mt-3 grid gap-3 sm:grid-cols-3">
+                        @foreach ($featured as $post)
+                            <a href="{{ route('content.archive.show', $post->slug) }}"
+                               class="flex flex-col justify-between rounded-2xl border border-black/8 bg-white p-5 transition hover:border-[#1a5490]/40">
+                                @if ($post->images() !== [])
+                                    <img src="{{ route('content.archive.image', [$post->slug, 0]) }}" alt="" loading="lazy"
+                                         class="mb-4 aspect-video w-full rounded-lg object-cover">
+                                @endif
+                                <span class="font-semibold leading-snug">{{ $post->title }}</span>
+                                <span class="mt-4 text-xs text-[#8a8a84]">{{ $post->published_at->format('d/m/Y') }} · {{ number_format($post->impressions, 0, ',', '.') }} impressioni</span>
+                            </a>
+                        @endforeach
+                    </div>
+                @endif
+
+                @if ($latest->isNotEmpty())
+                    <p class="mt-8 text-sm font-medium text-[#3d3d3a]">Gli ultimi</p>
+                    <ul class="mt-3 divide-y divide-black/8 border-y border-black/8">
+                        @foreach ($latest as $post)
+                            <li>
+                                <a href="{{ route('content.archive.show', $post->slug) }}"
+                                   class="flex flex-col gap-1 py-3 transition hover:text-[#1a5490] sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+                                    <span>{{ $post->title }}</span>
+                                    <span class="shrink-0 text-xs text-[#8a8a84]">{{ $post->published_at->format('d/m/Y') }}@if ($post->channel_labels) · {{ $post->channel_labels }}@endif</span>
+                                </a>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+
+                <a href="{{ route('content.archive') }}" class="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-[#1a5490] hover:underline">
+                    Tutti i post ({{ $total }})
+                </a>
+            @endif
 
             <a href="https://pmitlogisticatrasporti.substack.com/" target="_blank" rel="noopener"
                class="mt-8 block rounded-2xl border border-black/8 bg-white p-7 transition hover:border-[#1a5490]/40">

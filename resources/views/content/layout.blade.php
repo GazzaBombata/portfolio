@@ -8,6 +8,9 @@
     <meta property="og:title" content="@yield('title')">
     <meta property="og:description" content="@yield('description')">
     <meta property="og:type" content="article">
+    @hasSection('image')
+        <meta property="og:image" content="@yield('image')">
+    @endif
     <link rel="icon" href="/favicon.ico" sizes="any">
     <link rel="icon" href="/icons/icon-32.png" type="image/png" sizes="32x32">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -36,6 +39,8 @@
         ul.list a { color: var(--ink); text-decoration: none; }
         ul.list a:hover { color: var(--accent); }
         article.post { white-space: pre-line; color: var(--soft); }
+        img.post-image { display: block; max-width: 100%; height: auto; margin: 1.5rem 0 0; border-radius: .75rem; border: 1px solid var(--line); }
+        .card img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: .5rem; margin-bottom: .75rem; }
         .links a { color: var(--accent); margin-right: 1rem; }
         footer { padding: 3rem 0; color: var(--mute); font-size: .85rem; }
         @media (max-width: 30rem) { body { font-size: 16px; } ul.list li { flex-direction: column; gap: 0; } }

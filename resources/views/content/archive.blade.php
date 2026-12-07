@@ -12,6 +12,9 @@
         <div class="featured">
             @foreach ($featured as $post)
                 <a class="card" href="{{ route('content.archive.show', $post->slug) }}">
+                    @if ($post->images() !== [])
+                        <img src="{{ route('content.archive.image', [$post->slug, 0]) }}" alt="" loading="lazy">
+                    @endif
                     <strong>{{ $post->title }}</strong>
                     <span class="meta">{{ $post->published_at->format('d/m/Y') }} · {{ number_format($post->latestImpressions(), 0, ',', '.') }} impressioni</span>
                 </a>
