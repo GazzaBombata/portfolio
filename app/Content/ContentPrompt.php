@@ -2,7 +2,9 @@
 
 namespace App\Content;
 
+use App\Models\ContentInterview;
 use App\Models\ContentProfile;
+use App\Models\ContentSource;
 use Illuminate\Support\Str;
 
 /**
@@ -37,7 +39,10 @@ class ContentPrompt
           «Su cosa ti stai concentrando questa settimana?»
           «E dopo quell'esperienza, che cosa è successo?»
           «Ti va di segnarti qualche riflessione che ne viene fuori, così diventa un post?»
-        - Alla fine proponi gli spunti come elenco: titolo, angolo, pilastro, canale suggerito. Salva con crea_idea SOLO quelli che la persona approva, riportando in «estratto» le sue parole. Poi chiudi con chiudi_intervista.
+        - Quando una storia o uno spunto è completo, proponi titolo, angolo, pilastro e canale suggerito, e appena la persona approva salvalo con crea_idea, riportando in «estratto» le sue parole. Non aspettare la fine: un'intervista interrotta non deve perdere quello che è già emerso. Salva SOLO quello che la persona approva.
+        - Eventi, foto e materiali promessi sono impegni: li tieni e li passi a chiudi_intervista. Finché non l'hai chiamata non scrivere «ho segnato» o «ho salvato»: di' che li registri in chiusura.
+        - In chiusura riepiloga le idee salvate e gli impegni, poi chiudi con chiudi_intervista.
+        - Gli spunti da Personal Ticketing dell'intervista in corso sono nel contesto, sotto «Intervista in corso»: usali da lì anche dopo il primo messaggio.
 
         Gli spunti da Personal Ticketing:
         - Sono già anonimi. Non chiedere mai il nome del cliente o dell'azienda dietro uno spunto, e non scriverlo mai in una bozza anche se la persona lo dice in chat.
@@ -70,6 +75,64 @@ class ContentPrompt
 
         if (filled($profilo->body)) {
             $righe[] = "Profilo editoriale:\n".Str::limit(trim($profilo->body), 8000);
+        }
+
+        if (($intervista = static::openInterview()) !== null) {
+            $righe[] = static::interviewBriefing($intervista);
+        }
+
+        return implode("\n", $righe);
+    }
+
+    /**
+     * L'intervista aperta negli ultimi sette giorni, se c'è.
+     *
+     * Il risultato di avvia_intervista arriva al modello una volta sola: lo
+     * storico di un turno conserva il testo e i nomi degli strumenti, non i
+     * risultati. Gli spunti però servono al quarto passaggio, molti messaggi
+     * dopo. Il 07/12/2026 la prima intervista vera li ha persi per strada e
+     * il modello ha detto di non averli. Da qui si rileggono a ogni turno
+     * finché l'intervista resta aperta.
+     */
+    private static function openInterview(): ?ContentInterview
+    {
+        return ContentInterview::query()
+            ->whereNull('finished_at')
+            ->where('started_at', '>=', now()->subDays(7))
+            ->latest('started_at')
+            ->first();
+    }
+
+    private static function interviewBriefing(ContentInterview $intervista): string
+    {
+        $righe = ['Intervista in corso, aperta il '.$intervista->started_at->format('d/m/Y').', periodo dal '.$intervista->since->format('d/m/Y').'.'];
+
+        $spunti = ContentSource::query()
+            ->where('content_interview_id', $intervista->id)
+            ->where('kind', 'personal_ticketing')
+            ->orderBy('id')
+            ->get();
+
+        if ($spunti->isEmpty()) {
+            $righe[] = match ($intervista->digest_status) {
+                'ready' => 'Personal Ticketing non ha trovato spunti per questo periodo.',
+                'skipped' => 'Personal Ticketing non è configurato: niente spunti.',
+                default => 'Spunti da Personal Ticketing non disponibili'.($intervista->digest_error ? ': '.$intervista->digest_error : '').'.',
+            };
+
+            return implode("\n", $righe);
+        }
+
+        $righe[] = 'Spunti da Personal Ticketing ('.$spunti->count().'):';
+
+        foreach ($spunti as $i => $s) {
+            $dettagli = array_filter([
+                $s->payload['pillar'] ?? null,
+                $s->payload['source_kind'] ?? null,
+                $s->payload['event_date'] ?? null,
+            ]);
+
+            $righe[] = ($i + 1).'. '.$s->title.($s->excerpt ? ' — '.$s->excerpt : '').($dettagli ? ' ('.implode(', ', $dettagli).')' : '');
         }
 
         return implode("\n", $righe);

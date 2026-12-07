@@ -247,6 +247,24 @@ it('non accusa una risposta che si limita a raccontare i dati', function () {
     expect($risposta)->not->toContain('Attenzione');
 });
 
+/*
+ * Il 07/12/2026, nella prima intervista vera, l'avviso è scattato tre volte su
+ * «Non ho salvato niente»: la frase onesta. E l'avviso, finito nello storico,
+ * spingeva il modello a ripeterla.
+ */
+it('non accusa chi dice di non aver salvato', function (string $testo) {
+    expect(verifica($testo, []))->not->toContain('Attenzione');
+})->with([
+    'Non ho salvato niente: decidiamo alla fine.',
+    'Prima ho scritto una cosa sbagliata, ma non ho salvato ancora niente.',
+    'Non l\'ho ancora registrato, lo faccio in chiusura.',
+]);
+
+it('accusa ancora chi nega una cosa e ne afferma un\'altra', function () {
+    expect(verifica('Non ho salvato la foto, ma ho registrato la cena del 2 dicembre.', []))
+        ->toContain('non ho registrato niente');
+});
+
 it('non accusa quando ha solo cercato e lo dice', function () {
     $risposta = verifica(
         'Ho trovato 12 movimenti al bar questo mese, per 47 euro in tutto.',

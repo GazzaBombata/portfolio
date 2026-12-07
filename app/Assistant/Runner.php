@@ -56,6 +56,8 @@ class Runner
      * che si limitavano a DESCRIVERE ("hai dormito sette ore"), e un avviso che
      * grida al lupo su una risposta onesta insegna a saltarlo.
      */
+    private const NEGATED_WRITE = '/\bnon\s+(?:ancora\s+)?(?:l\'|le |li |ti )?ho\s+(?:ancora\s+)?\p{L}+/iu';
+
     private const CLAIMS_A_WRITE = '/\b(?:l\'|le |li |ti )?ho\s+(?:registrat|segnat|salvat|aggiornat|classificat|inserit|messo)|\becco\s+fatto\b|^\s*fatto\s*[!:.]/iu';
 
     /**
@@ -865,7 +867,13 @@ class Runner
             return $content;
         }
 
-        if (preg_match(self::CLAIMS_A_WRITE, $content) !== 1) {
+        // «Non ho salvato niente» è la frase onesta, non quella da fermare:
+        // le negazioni si tolgono prima di cercare l'affermazione. Senza,
+        // l'avviso scattava proprio quando il modello diceva la verità, e
+        // l'avviso stesso, finito nello storico, lo spingeva a ripeterla.
+        $affermazioni = preg_replace(self::NEGATED_WRITE, '', $content) ?? $content;
+
+        if (preg_match(self::CLAIMS_A_WRITE, $affermazioni) !== 1) {
             return $content;
         }
 

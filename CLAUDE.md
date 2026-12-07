@@ -345,6 +345,14 @@ strani.
 - **L'assistente non può dichiarare scritture che non ha fatto**: se il testo
   annuncia una registrazione e nessuno strumento marcato `ChangesSomething` è
   stato eseguito in quel turno, la risposta viene riscritta con un avviso.
+  Le frasi negate («non ho salvato niente») si tolgono prima del controllo:
+  il 07/12/2026 l'avviso scattava proprio sulla frase onesta, e finito nello
+  storico spingeva il modello a ripeterla.
+- **Gli spunti dell'intervista aperta stanno nel contesto variabile**
+  (`ContentPrompt::interviewBriefing()`). Il risultato di `avvia_intervista`
+  il modello lo vede una volta sola, perché lo storico non conserva i
+  risultati degli strumenti: nella prima intervista vera, al quarto passaggio,
+  ha detto di non avere gli spunti che aveva ricevuto un'ora prima.
 - **La qualità del sonno è su cinque, l'aderenza al piano su dieci**, e le due
   colonne si guardano. In tabella c'erano notti con 8 su cinque: le aveva
   scritte il seeder di agosto con la scala della colonna accanto, e non se n'è

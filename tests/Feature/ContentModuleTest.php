@@ -7,6 +7,7 @@ use App\Assistant\Tools\Content\StartInterviewTool;
 use App\Assistant\Tools\Content\UpdatePostTool;
 use App\Assistant\Topic;
 use App\Content\Channel;
+use App\Content\ContentPrompt;
 use App\Content\LinkedIn;
 use App\Content\MetricsImport;
 use App\Content\NotionExport;
@@ -163,6 +164,15 @@ it('l\'intervista chiede il digest a Personal Ticketing e lo salva come fonti', 
     Http::assertSent(fn ($r) => $r->url() === 'https://pt.test/api/content-digests'
         && $r->hasHeader('Authorization', 'Bearer segreto')
         && $r['pillars'] === ContentProfile::DEFAULT_PILLARS);
+
+    // Il risultato dello strumento non resta nello storico: gli spunti devono
+    // tornare dal contesto a ogni turno, finché l'intervista è aperta.
+    expect(ContentPrompt::context())->toContain('Intervista in corso')
+        ->and(ContentPrompt::context())->toContain('Cut-over con anagrafiche sporche — Pulire prima di migrare');
+
+    app(FinishInterviewTool::class)->run(['riassunto' => 'Fatta', 'impegni' => []]);
+
+    expect(ContentPrompt::context())->not->toContain('Intervista in corso');
 });
 
 it('l\'intervista prosegue anche se Personal Ticketing non risponde', function () {
