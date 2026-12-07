@@ -129,68 +129,13 @@
 
         <hr class="border-black/8">
 
-        {{-- ── Dove lavoro ──────────────────────────────────────────────
-             Tre livelli, che è il modo in cui lui stesso descrive il
-             proprio lavoro: istituzionale, aziendale, tecnico. --}}
-        <section class="py-16">
-            <h2 class="text-sm font-semibold uppercase tracking-widest text-[#8a8a84]">Dove</h2>
 
-            <ul class="mt-8 space-y-7">
-                <li class="flex flex-col gap-1 sm:flex-row sm:gap-6">
-                    <span class="w-32 shrink-0 text-sm text-[#8a8a84] sm:pt-0.5">Dal 2025</span>
-                    <div>
-                        <p class="font-semibold">G8 Labs — <span class="font-normal">fondatore</span></p>
-                        <p class="mt-1 text-[#3d3d3a] leading-relaxed">
-                            Consulenza sulla trasformazione digitale per aziende di logistica e trasporti.
-                        </p>
-                    </div>
-                </li>
-                <li class="flex flex-col gap-1 sm:flex-row sm:gap-6">
-                    <span class="w-32 shrink-0 text-sm text-[#8a8a84] sm:pt-0.5">Dal 2024</span>
-                    <div>
-                        <p class="font-semibold">Fedespedi — <span class="font-normal">IT Project Manager</span></p>
-                        <p class="mt-1 text-[#3d3d3a] leading-relaxed">
-                            Progetti di innovazione digitale per la federazione degli spedizionieri e per le
-                            aziende associate, e coordinamento del Digital Advisory Body.
-                        </p>
-                    </div>
-                </li>
-                <li class="flex flex-col gap-1 sm:flex-row sm:gap-6">
-                    <span class="w-32 shrink-0 text-sm text-[#8a8a84] sm:pt-0.5">Dal 2023</span>
-                    <div>
-                        <p class="font-semibold">Quisto — <span class="font-normal">Operations &amp; Tech</span></p>
-                        <p class="mt-1 text-[#3d3d3a] leading-relaxed">
-                            Logistica di un distributore digitale per bar e ristoranti: approvvigionamento,
-                            magazzino, consegne. E il CRM su misura che le tiene insieme.
-                        </p>
-                    </div>
-                </li>
-                <li class="flex flex-col gap-1 sm:flex-row sm:gap-6">
-                    <span class="w-32 shrink-0 text-sm text-[#8a8a84] sm:pt-0.5">Prima</span>
-                    <div>
-                        <p class="font-semibold text-[#3d3d3a]">Everli, Esselunga, Gluebus</p>
-                        <p class="mt-1 text-[#3d3d3a] leading-relaxed">
-                            Operations sul campo prima che dietro a un progetto: team di supporto,
-                            aree commerciali, analisi di processi logistici. E una startup di trasporto
-                            notturno, fondata e chiusa.
-                        </p>
-                    </div>
-                </li>
-            </ul>
-
-            <p class="mt-10 text-sm text-[#8a8a84]">
-                Bocconi, laurea e master in Economia aziendale · Washington University in St. Louis
-            </p>
-        </section>
-
-        <hr class="border-black/8">
-
-        {{-- ── Newsletter ───────────────────────────────────────────────
+        {{-- ── I miei post ─────────────────────────────────────────────
              Non un modulo di iscrizione: l'iscrizione si fa su Substack,
              e un secondo campo email qui vorrebbe dire mantenere una
              seconda lista. --}}
         <section class="py-16">
-            <h2 class="text-sm font-semibold uppercase tracking-widest text-[#8a8a84]">Scrivo</h2>
+            <h2 class="text-sm font-semibold uppercase tracking-widest text-[#8a8a84]">I miei post</h2>
 
             {{-- I post dell'archivio: i più letti, poi gli ultimi usciti.
                  Senza archivio pubblico la parte sparisce e resta la
@@ -246,6 +191,85 @@
                     <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H18v4.5M17.5 6.5 10 14M15 15v3.75A1.25 1.25 0 0 1 13.75 20H5.25A1.25 1.25 0 0 1 4 18.75v-8.5A1.25 1.25 0 0 1 5.25 9H9"/></svg>
                 </p>
             </a>
+        </section>
+
+        <hr class="border-black/8">
+
+        {{-- ── Articoli ─────────────────────────────────────────────────
+             Gli articoli firmati sulle testate. Si aggiungono dal pannello,
+             Contenuti → Articoli. --}}
+        @if ($articles->isNotEmpty())
+            <section class="py-16">
+                <h2 class="text-sm font-semibold uppercase tracking-widest text-[#8a8a84]">I miei articoli</h2>
+
+                <ul class="mt-8 divide-y divide-black/8 border-y border-black/8">
+                    @foreach ($articles as $article)
+                        <li>
+                            <a href="{{ $article->url }}" target="_blank" rel="noopener"
+                               class="flex flex-col gap-1 py-4 transition hover:text-[#1a5490]">
+                                <span class="font-medium leading-snug">{{ $article->title }}</span>
+                                <span class="text-xs text-[#8a8a84]">{{ $article->outlet }} · {{ $article->published_at->translatedFormat('j F Y') }}@if ($article->coauthors) · con {{ $article->coauthors }}@endif</span>
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            </section>
+
+            <hr class="border-black/8">
+        @endif
+
+        {{-- ── La mia esperienza ──────────────────────────────────────────────
+             Tre livelli, che è il modo in cui lui stesso descrive il
+             proprio lavoro: istituzionale, aziendale, tecnico. --}}
+        <section class="py-16">
+            <h2 class="text-sm font-semibold uppercase tracking-widest text-[#8a8a84]">La mia esperienza</h2>
+
+            <ul class="mt-8 space-y-7">
+                <li class="flex flex-col gap-1 sm:flex-row sm:gap-6">
+                    <span class="w-32 shrink-0 text-sm text-[#8a8a84] sm:pt-0.5">Dal 2025</span>
+                    <div>
+                        <p class="font-semibold">G8 Labs — <span class="font-normal">fondatore</span></p>
+                        <p class="mt-1 text-[#3d3d3a] leading-relaxed">
+                            Consulenza sulla trasformazione digitale per aziende di logistica e trasporti.
+                        </p>
+                    </div>
+                </li>
+                <li class="flex flex-col gap-1 sm:flex-row sm:gap-6">
+                    <span class="w-32 shrink-0 text-sm text-[#8a8a84] sm:pt-0.5">Dal 2024</span>
+                    <div>
+                        <p class="font-semibold">Fedespedi — <span class="font-normal">IT Project Manager</span></p>
+                        <p class="mt-1 text-[#3d3d3a] leading-relaxed">
+                            Progetti di innovazione digitale per la federazione degli spedizionieri e per le
+                            aziende associate, e coordinamento del Digital Advisory Body.
+                        </p>
+                    </div>
+                </li>
+                <li class="flex flex-col gap-1 sm:flex-row sm:gap-6">
+                    <span class="w-32 shrink-0 text-sm text-[#8a8a84] sm:pt-0.5">Dal 2023</span>
+                    <div>
+                        <p class="font-semibold">Quisto — <span class="font-normal">Operations &amp; Tech</span></p>
+                        <p class="mt-1 text-[#3d3d3a] leading-relaxed">
+                            Logistica di un distributore digitale per bar e ristoranti: approvvigionamento,
+                            magazzino, consegne. E il CRM su misura che le tiene insieme.
+                        </p>
+                    </div>
+                </li>
+                <li class="flex flex-col gap-1 sm:flex-row sm:gap-6">
+                    <span class="w-32 shrink-0 text-sm text-[#8a8a84] sm:pt-0.5">Prima</span>
+                    <div>
+                        <p class="font-semibold text-[#3d3d3a]">Everli, Esselunga, Gluebus</p>
+                        <p class="mt-1 text-[#3d3d3a] leading-relaxed">
+                            Operations sul campo prima che dietro a un progetto: team di supporto,
+                            aree commerciali, analisi di processi logistici. E una startup di trasporto
+                            notturno, fondata e chiusa.
+                        </p>
+                    </div>
+                </li>
+            </ul>
+
+            <p class="mt-10 text-sm text-[#8a8a84]">
+                Bocconi, laurea e master in Economia aziendale · Washington University in St. Louis
+            </p>
         </section>
 
         <hr class="border-black/8">

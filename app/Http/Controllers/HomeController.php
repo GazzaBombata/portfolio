@@ -4,12 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\ContentPost;
 use App\Models\ContentProfile;
+use App\Models\PressArticle;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 /**
- * La homepage, con gli ultimi post dell'archivio nella sezione «Scrivo».
+ * La homepage, con i post dell'archivio e gli articoli firmati sulle testate.
  *
  * I post si leggono nel nome di chi possiede l'archivio, come in
  * Content\ArchiveController. A differenza dell'archivio, qui un archivio
@@ -27,10 +28,10 @@ class HomeController extends Controller
         return view('welcome', $this->posts());
     }
 
-    /** @return array{featured: Collection<int, ContentPost>, latest: Collection<int, ContentPost>, total: int} */
+    /** @return array{featured: Collection<int, ContentPost>, latest: Collection<int, ContentPost>, total: int, articles: Collection<int, PressArticle>} */
     private function posts(): array
     {
-        $vuoto = ['featured' => collect(), 'latest' => collect(), 'total' => 0];
+        $vuoto = ['featured' => collect(), 'latest' => collect(), 'total' => 0, 'articles' => collect()];
         $owner = ContentProfile::archiveOwner();
 
         if ($owner === null) {
@@ -66,7 +67,12 @@ class HomeController extends Controller
                 $post->setAttribute('impressions', $post->latestImpressions());
             }
 
-            return ['featured' => $inEvidenza, 'latest' => $ultimi, 'total' => $posts->count()];
+            return [
+                'featured' => $inEvidenza,
+                'latest' => $ultimi,
+                'total' => $posts->count(),
+                'articles' => PressArticle::query()->orderByDesc('published_at')->get(),
+            ];
         } finally {
             Auth::forgetGuards();
         }

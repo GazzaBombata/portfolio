@@ -19,6 +19,7 @@ use App\Filament\Pages\ContentInterviews;
 use App\Filament\Pages\ContentProfilePage;
 use App\Filament\Resources\ContentPosts\Pages\EditContentPost;
 use App\Filament\Resources\ContentPosts\Pages\ListContentPosts;
+use App\Filament\Resources\PressArticles\Pages\ManagePressArticles;
 use App\Models\ContentAccount;
 use App\Models\ContentInterview;
 use App\Models\ContentMetric;
@@ -26,6 +27,7 @@ use App\Models\ContentPost;
 use App\Models\ContentProfile;
 use App\Models\ContentProfileVersion;
 use App\Models\ContentSource;
+use App\Models\PressArticle;
 use App\Models\User;
 use App\Notifications\ContentCadenceReminder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -422,6 +424,20 @@ it('l\'archivio mostra le immagini dei post pubblici e nient\'altro', function (
     // Il PDF non è fra le immagini, quindi l'indice 1 non esiste.
     $this->get(route('content.archive.image', [$post->slug, 1]))->assertNotFound();
     $this->get(route('content.archive.image', [$bozza->slug, 0]))->assertNotFound();
+});
+
+it('la homepage elenca gli articoli sulle testate, dal più recente', function () {
+    ContentProfile::current()->update(['public_archive' => true]);
+    PressArticle::create(['title' => 'Articolo di aprile', 'outlet' => 'Agenda Digitale', 'url' => 'https://example.test/a', 'published_at' => '2026-04-07', 'coauthors' => 'Simone Ianniello']);
+    PressArticle::create(['title' => 'Articolo di novembre', 'outlet' => 'Agenda Digitale', 'url' => 'https://example.test/b', 'published_at' => '2026-11-20']);
+
+    Livewire::test(ManagePressArticles::class)->assertSuccessful()->assertSee('Articolo di aprile');
+
+    Auth::logout();
+
+    $this->get('/')->assertOk()
+        ->assertSeeInOrder(['I miei post', 'I miei articoli', 'Articolo di novembre', 'Articolo di aprile', 'La mia esperienza'])
+        ->assertSee('con Simone Ianniello');
 });
 
 it('senza archivio pubblico la homepage resta e i post spariscono', function () {
