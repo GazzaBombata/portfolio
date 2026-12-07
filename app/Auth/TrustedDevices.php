@@ -18,8 +18,8 @@ use Illuminate\Support\Str;
  *
  * Tre scelte che tengono in piedi la cosa:
  *
- * - **La fiducia si guadagna solo con un codice.** Il cookie si emette
- *   soltanto nel login in cui la sfida è stata davvero superata. Se lo si
+ * - **La fiducia si guadagna solo con una sfida superata**, con il codice o
+ *   con una passkey. Il cookie si emette soltanto in quel login. Se lo si
  *   riemettesse anche negli accessi che la saltano, la scadenza si
  *   rinnoverebbe da sola e «una volta a settimana» diventerebbe «mai più».
  * - **Il token sta in chiaro solo nel browser.** Chi legge il database non
@@ -38,6 +38,42 @@ class TrustedDevices
 
     /** Quanto dura la fiducia. Una settimana, come chiesto. */
     public const DAYS = 7;
+
+    /** Vero solo mentre il login sta scegliendo se fare la sfida. */
+    private static bool $decidingTheChallenge = false;
+
+    /**
+     * Delimita la domanda «devo chiedere il secondo fattore a questo accesso?».
+     *
+     * Sta qui e non in un solo fornitore perché i fornitori sono due, codice e
+     * passkey, e devono rispondere allo stesso modo: se uno solo saltasse la
+     * sfida, l'altro la chiederebbe comunque sul dispositivo fidato.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    public static function whileDecidingTheChallenge(callable $callback): mixed
+    {
+        static::$decidingTheChallenge = true;
+
+        try {
+            return $callback();
+        } finally {
+            static::$decidingTheChallenge = false;
+        }
+    }
+
+    /**
+     * La sfida si salta? Solo durante la decisione del login, e solo su un
+     * dispositivo fidato. Fuori di lì la domanda è «il secondo fattore è
+     * configurato?», e un cookie non può far sparire un segreto che esiste.
+     */
+    public static function skipsChallenge(Authenticatable $user): bool
+    {
+        return static::$decidingTheChallenge && static::trusts($user);
+    }
 
     /** C'è un cookie valido per questo utente? */
     public static function trusts(Authenticatable $user): bool

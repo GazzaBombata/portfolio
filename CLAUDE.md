@@ -247,6 +247,14 @@ strani.
   l'aveva già. Il dispositivo fidato vale come sfida superata solo dentro
   `whileDecidingTheChallenge()`, che la pagina di login mette attorno alla
   decisione; fuori di lì la risposta è la verità.
+- **La passkey segue la stessa regola dei sette giorni** (dal 07/12/2026,
+  `adriaanzon/filament-passkeys`, come in Personal Ticketing e TrackFlow).
+  È un secondo fattore accanto al codice e un accesso diretto dalla pagina di
+  login. Il flag «sto decidendo la sfida» sta in `TrustedDevices` e lo leggono
+  tutti e due i fornitori: se lo leggesse solo il codice, sul dispositivo
+  fidato la passkey verrebbe chiesta a ogni accesso. Le rotte di
+  `laravel/passkeys` sono spente (`Passkeys::ignoreRoutes()`): aprirebbero un
+  login fuori dal pannello.
 - **I buchi di oggi e domani li conta il codice, non il modello**
   (`App\Health\Gaps`). A regime una giornata ha dentro passi, acqua, sonno,
   peso, allenamenti, pasti previsti e pasti mangiati con i loro valori

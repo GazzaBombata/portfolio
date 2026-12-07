@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Auth\RememberedPasskeyAuthentication;
 use App\Auth\TrustedDevices;
 use App\Health\Energy;
 use BackedEnum;
@@ -92,6 +93,15 @@ class Profile extends Page
                             ->helperText('Senza contare gli allenamenti: quelli vengono sommati a parte, giorno per giorno.'),
                     ])
                     ->columns(2),
+
+                /*
+                 * Impronta, volto o PIN del dispositivo al posto del codice
+                 * dell'app, e accesso diretto dalla pagina di login. Una
+                 * passkey vale solo su giorgiogiotto.it: il dominio è quello
+                 * di APP_URL.
+                 */
+                Section::make('Passkey')
+                    ->schema(RememberedPasskeyAuthentication::make()->getManagementSchemaComponents()),
 
                 /*
                  * L'unico modo di chiudere la finestra dei sette giorni prima

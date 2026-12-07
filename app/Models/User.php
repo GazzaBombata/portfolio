@@ -13,14 +13,21 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Laravel\Passkeys\Contracts\PasskeyUser;
+use Laravel\Passkeys\PasskeyAuthenticatable;
 use SensitiveParameter;
 
 #[Fillable(['name', 'email', 'password', 'birth_date', 'height_cm', 'sex', 'activity_factor', 'health_notes', 'assistant_notes', 'finance_notes'])]
 #[Hidden(['password', 'remember_token', 'app_authentication_secret', 'app_authentication_recovery_codes'])]
-class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery
+class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    // Passkey (impronta, volto, PIN del dispositivo): secondo fattore al posto
+    // del codice, o accesso diretto dalla pagina di login. Vedi
+    // AdminPanelProvider e App\Auth\RememberedPasskeyAuthentication.
+    use PasskeyAuthenticatable;
 
     /**
      * Get the attributes that should be cast.

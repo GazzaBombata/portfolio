@@ -112,6 +112,20 @@ lunghi e non ricaricano codice né configurazione a caldo. Il sintomo tipico di
 una dimenticanza è un job che fallisce per "config mancante" e che a mano non si
 riproduce.
 
+## Passkey
+
+Dal 07/12/2026 si entra anche con una passkey (impronta, volto, PIN del
+dispositivo), aggiunta da «Il tuo profilo». Due cose da sapere:
+
+- **Una passkey vale solo sul dominio di `APP_URL`.** Il dominio si legge da
+  lì: se `APP_URL` cambiasse (con o senza `www`, o un dominio nuovo), le
+  passkey create prima smetterebbero di funzionare e andrebbero ricreate.
+- **`APP_KEY` non va ruotata alla leggera.** `laravel/passkeys` ne ricava
+  l'identificativo dell'utente dentro ogni passkey: cambiandola si spengono
+  tutte, e il login con passkey fallisce senza un errore chiaro. Se un giorno
+  va ruotata, prima si fissa `PASSKEYS_USER_HANDLE_SECRET` al valore della
+  chiave vecchia.
+
 ## Modulo contenuti
 
 Al primo deploy del modulo servono tre cose oltre alla migrazione, descritte

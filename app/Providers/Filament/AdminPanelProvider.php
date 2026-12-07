@@ -2,7 +2,9 @@
 
 namespace App\Providers\Filament;
 
+use AdriaanZon\FilamentPasskeys\FilamentPasskeysPlugin;
 use App\Auth\RememberedAppAuthentication;
+use App\Auth\RememberedPasskeyAuthentication;
 use App\Filament\Auth\Login;
 use App\Filament\Pages\Dashboard;
 use Filament\Http\Middleware\Authenticate;
@@ -50,7 +52,7 @@ class AdminPanelProvider extends PanelProvider
              * forget to switch on: `isRequired` sends anyone without it to the
              * set-up screen at their next login.
              */
-            ->multiFactorAuthentication(
+            ->multiFactorAuthentication([
                 /*
                  * Il codice non si ridigita per una settimana sullo stesso
                  * dispositivo: vedi App\Auth\TrustedDevices. Resta
@@ -59,8 +61,19 @@ class AdminPanelProvider extends PanelProvider
                 RememberedAppAuthentication::make()
                     ->recoverable()
                     ->brandName('Giorgio Giotto'),
-                isRequired: true,
-            )
+                /*
+                 * La passkey vale da sola come secondo fattore: è possesso del
+                 * dispositivo più impronta o PIN. Segue la stessa regola dei
+                 * sette giorni. Si aggiunge dalla pagina «Il tuo profilo».
+                 */
+                RememberedPasskeyAuthentication::make(),
+            ], isRequired: true)
+            /*
+             * «Accedi con passkey» sulla pagina di login: niente password e
+             * niente codice. Il controllore del plugin rifiuta chi non passa
+             * canAccessPanel, come il login normale.
+             */
+            ->plugin(FilamentPasskeysPlugin::make()->passwordlessLogin())
             ->colors([
                 'primary' => Color::Amber,
             ])

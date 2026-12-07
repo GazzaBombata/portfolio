@@ -29,12 +29,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
  */
 class RememberedAppAuthentication extends AppAuthentication
 {
-    /** Vero solo mentre il login sta scegliendo se fare la sfida. */
-    private static bool $decidingTheChallenge = false;
-
     /**
-     * Delimita la domanda «devo chiedere il codice a questo accesso?».
-     *
      * @template T
      *
      * @param  callable(): T  $callback
@@ -42,27 +37,11 @@ class RememberedAppAuthentication extends AppAuthentication
      */
     public static function whileDecidingTheChallenge(callable $callback): mixed
     {
-        static::$decidingTheChallenge = true;
-
-        try {
-            return $callback();
-        } finally {
-            static::$decidingTheChallenge = false;
-        }
+        return TrustedDevices::whileDecidingTheChallenge($callback);
     }
 
     public function isEnabled(Authenticatable $user): bool
     {
-        if (! parent::isEnabled($user)) {
-            return false;
-        }
-
-        // Fuori dal login la domanda è «ce l'ha configurato?», e la risposta
-        // è sì: un cookie non può far sparire un segreto che esiste.
-        if (! static::$decidingTheChallenge) {
-            return true;
-        }
-
-        return ! TrustedDevices::trusts($user);
+        return parent::isEnabled($user) && ! TrustedDevices::skipsChallenge($user);
     }
 }

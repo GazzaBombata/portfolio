@@ -6,6 +6,7 @@ use App\Assistant\Runner;
 use App\Finance\Ai\Classifier;
 use App\Finance\Ai\ClaudeClassifier;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Passkeys\Passkeys;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -14,6 +15,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // Le rotte delle passkey le registra il plugin di Filament, dentro il
+        // pannello. laravel/passkeys ne aprirebbe altre su /passkeys, fuori dal
+        // pannello: un secondo modo di entrare che salta i suoi controlli.
+        Passkeys::ignoreRoutes();
+
         $this->app->bind(Classifier::class, fn (): ClaudeClassifier => new ClaudeClassifier(
             apiKey: (string) config('ai.key'),
             model: (string) config('ai.model'),
