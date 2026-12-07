@@ -114,11 +114,13 @@ riproduce.
 
 ## Modulo contenuti
 
-Al primo deploy del modulo (29/11/2026) servono tre cose oltre alla
-migrazione, descritte in `docs/contenuti.md`:
+Al primo deploy del modulo servono tre cose oltre alla migrazione, descritte
+in `docs/contenuti.md`:
 
-1. le variabili `CONTENT_*`, `PERSONAL_TICKETING_*`, `LINKEDIN_*` e
-   `SUBSTACK_FEED_URL` nell'Environment, con `CONTENT_DISK=s3`;
+1. nell'Environment solo i segreti: le `AWS_*` del bucket degli allegati e,
+   quando c'è l'app, `LINKEDIN_CLIENT_ID` e `LINKEDIN_CLIENT_SECRET`. Feed
+   Substack, archivio pubblico e Personal Ticketing si impostano dal pannello,
+   «Profilo editoriale»;
 2. lo **Scheduler** di Forge con `schedule:run` ogni minuto, che finora non
    serviva: senza, pubblicazione automatica, link Substack e promemoria non
    partono e niente lo segnala;
