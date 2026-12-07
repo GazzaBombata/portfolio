@@ -26,22 +26,36 @@ né l'assistente possono farlo spostando uno stato.
 
 ## Configurazione
 
-Variabili dell'Environment su Forge:
+Nell'Environment di Forge stanno solo i segreti dell'applicazione:
 
 | Variabile | Valore |
 |---|---|
-| `CONTENT_DISK` | `s3` in produzione, `local` in sviluppo |
-| `CONTENT_ARCHIVE_OWNER_EMAIL` | l'email dell'utente a cui appartiene l'archivio pubblico. Vuota: `/contenuti` risponde 404 |
-| `PERSONAL_TICKETING_URL` | `https://osagent.eu` |
-| `PERSONAL_TICKETING_TOKEN` | token con il solo permesso `content:read`, generato in Personal Ticketing |
 | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | dall'app LinkedIn (sotto) |
-| `LINKEDIN_API_VERSION` | versione dell'API REST nel formato AAAAMM, da tenere entro gli ultimi dodici mesi |
-| `SUBSTACK_FEED_URL` | `https://pmitlogisticatrasporti.substack.com/feed` |
+| `AWS_*` | già presenti: con `AWS_BUCKET` valorizzato gli allegati vanno su S3, senza è il disco locale |
+
+Tutto il resto è di una persona e si imposta dal pannello, «Profilo
+editoriale»:
+
+| Impostazione | Note |
+|---|---|
+| Uscite a settimana | obiettivo del promemoria del venerdì, di partenza 2 |
+| Feed RSS di Substack | per Giorgio `https://pmitlogisticatrasporti.substack.com/feed`. Vuoto: niente abbinamento |
+| Archivio pubblico | spunta che accende `/contenuti`. Una sola persona può averla; spenta, l'archivio risponde 404 |
+| Post in primo piano | quanti dei più letti stanno in alto, di partenza 6 |
+| Personal Ticketing | indirizzo (`https://osagent.eu`) e token `content:read`, salvato cifrato |
+
+Il token di Personal Ticketing sta sul profilo e non nell'env perché apre le
+riunioni e le email di una persona sola: in env avrebbe dato gli spunti di
+quella persona all'intervista di chiunque usi il pannello.
+
+La versione dell'API di LinkedIn e i tempi di attesa del digest stanno in
+`config/content.php`: vanno insieme al codice e si cambiano con un commit.
 
 ### S3
 
-Il disco `s3` richiede `league/flysystem-aws-s3-v3` e le variabili `AWS_*`
-già presenti nel `.env`. Gli allegati non vanno sul disco dell'istanza: è
+Il disco `s3` richiede `league/flysystem-aws-s3-v3`, già installato, e le
+variabili `AWS_*`. Il modulo lo sceglie da solo quando `AWS_BUCKET` è
+valorizzato. Gli allegati non vanno sul disco dell'istanza: è
 condiviso con TrackFlow e non è nei backup. Il bucket resta privato.
 
 ### LinkedIn
@@ -77,8 +91,8 @@ accumulano e la scheda del post mostra l'ultima.
 
 ### Personal Ticketing
 
-Il token si genera in Personal Ticketing con il permesso `content:read`.
-giorgiogiotto.it chiama `POST /api/content-digests` all'avvio dell'intervista
+Il token si genera in Personal Ticketing con il permesso `content:read` e si
+incolla nel «Profilo editoriale». giorgiogiotto.it chiama `POST /api/content-digests` all'avvio dell'intervista
 e poi `GET /api/content-digests/{id}` ogni 5 secondi, per al massimo 120
 secondi. Il digest contiene solo tema, angolo, pilastro e tipo di fonte;
 trascrizioni ed email restano in Personal Ticketing, che esclude i clienti

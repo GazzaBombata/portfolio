@@ -3,39 +3,58 @@
 namespace App\Console\Commands;
 
 use App\Content\SubstackFeed;
+use App\Models\ContentProfile;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Auth;
+use Throwable;
 
+/**
+ * Gira per ogni persona che ha un feed Substack nel Profilo editoriale. Un
+ * feed che non risponde non ferma gli altri.
+ */
 class SyncSubstackFeed extends Command
 {
-    protected $signature = 'content:sync-substack {--user= : Email della persona; di norma chi possiede l\'archivio}';
+    protected $signature = 'content:sync-substack {--user= : Email di una sola persona}';
 
     protected $description = 'Abbina le uscite del feed Substack ai post della board';
 
     public function handle(SubstackFeed $feed): int
     {
-        $email = $this->option('user') ?: config('content.archive_owner_email');
-        $user = $email ? User::query()->where('email', $email)->first() : null;
+        $utenti = ContentProfile::acrossAllUsers()->whereNotNull('substack_feed_url')->where('substack_feed_url', '!=', '')->pluck('user_id');
 
-        if ($user === null) {
-            $this->warn('Nessun utente: indica --user o CONTENT_ARCHIVE_OWNER_EMAIL.');
+        $query = User::query()->whereIn('id', $utenti);
+
+        if ($email = $this->option('user')) {
+            $query->where('email', $email);
+        }
+
+        $persone = $query->get();
+
+        if ($persone->isEmpty()) {
+            $this->warn('Nessun feed Substack impostato nel Profilo editoriale.');
 
             return self::SUCCESS;
         }
 
-        Auth::setUser($user);
+        foreach ($persone as $user) {
+            Auth::setUser($user);
 
-        try {
-            $esito = $feed->sync();
-        } finally {
-            Auth::forgetGuards();
-        }
+            try {
+                $esito = $feed->sync();
+            } catch (Throwable $e) {
+                $this->error("{$user->email}: {$e->getMessage()}");
 
-        $this->info('Abbinate: '.count($esito['matched']).'. Senza scheda: '.count($esito['unmatched']).'.');
+                continue;
+            } finally {
+                Auth::forgetGuards();
+            }
 
-        foreach ($esito['unmatched'] as $titolo) {
-            $this->line("- {$titolo}");
+            $this->info("{$user->email}: abbinate ".count($esito['matched']).', senza scheda '.count($esito['unmatched']).'.');
+
+            foreach ($esito['unmatched'] as $titolo) {
+                $this->line("- {$titolo}");
+            }
         }
 
         return self::SUCCESS;

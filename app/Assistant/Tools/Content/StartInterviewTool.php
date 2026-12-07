@@ -117,7 +117,7 @@ class StartInterviewTool implements ChangesSomething, Tool
         }
 
         $righe[] = '';
-        $righe[] = 'USCITE PROGRAMMATE PER SETTIMANA (obiettivo '.config('content.weekly_target').'):';
+        $righe[] = 'USCITE PROGRAMMATE PER SETTIMANA (obiettivo '.ContentProfile::current()->weekly_target.'):';
         for ($i = 0; $i < 3; $i++) {
             $inizio = CarbonImmutable::now()->startOfWeek()->addWeeks($i);
             $n = ContentPost::query()

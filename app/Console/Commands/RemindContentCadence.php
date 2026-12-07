@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Content\PostStatus;
 use App\Models\ContentPost;
+use App\Models\ContentProfile;
 use App\Models\User;
 use App\Notifications\ContentCadenceReminder;
 use Carbon\CarbonImmutable;
@@ -25,7 +26,6 @@ class RemindContentCadence extends Command
 
     public function handle(): int
     {
-        $obiettivo = (int) config('content.weekly_target');
         $inizio = CarbonImmutable::now()->startOfWeek()->addWeek();
 
         $utenti = ContentPost::acrossAllUsers()->distinct()->pluck('user_id');
@@ -34,6 +34,8 @@ class RemindContentCadence extends Command
             Auth::setUser($user);
 
             try {
+                $obiettivo = ContentProfile::current()->weekly_target;
+
                 $programmati = ContentPost::query()
                     ->whereIn('status', [PostStatus::Scheduled, PostStatus::Published])
                     ->whereBetween('planned_for', [$inizio, $inizio->endOfWeek()])

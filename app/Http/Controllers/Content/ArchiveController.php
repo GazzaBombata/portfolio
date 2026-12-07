@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Content;
 
 use App\Http\Controllers\Controller;
 use App\Models\ContentPost;
-use App\Models\User;
+use App\Models\ContentProfile;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
@@ -14,8 +14,9 @@ use Illuminate\View\View;
  * L'archivio pubblico dei post: in alto quelli con più impressioni, sotto tutti.
  *
  * Le pagine pubbliche non hanno un utente, e i post si leggono solo nel nome
- * di qualcuno: l'archivio impersona chi lo possiede (CONTENT_ARCHIVE_OWNER_EMAIL)
- * per la durata della richiesta, con lo stesso filtro che vale nel pannello.
+ * di qualcuno: l'archivio impersona chi lo possiede (la spunta «Archivio
+ * pubblico» nel Profilo editoriale) per la durata della richiesta, con lo
+ * stesso filtro che vale nel pannello.
  */
 class ArchiveController extends Controller
 {
@@ -27,7 +28,7 @@ class ArchiveController extends Controller
             $inEvidenza = $posts
                 ->filter(fn (ContentPost $p): bool => $p->latestImpressions() !== null)
                 ->sortByDesc(fn (ContentPost $p): int => $p->latestImpressions())
-                ->take((int) config('content.archive_featured'))
+                ->take(ContentProfile::current()->archive_featured)
                 ->values();
 
             return view('content.archive', [
@@ -53,9 +54,9 @@ class ArchiveController extends Controller
     /** @param callable(): View $render */
     private function asOwner(callable $render): Response
     {
-        $owner = User::query()->where('email', config('content.archive_owner_email'))->first();
+        $owner = ContentProfile::archiveOwner();
 
-        abort_if($owner === null || blank(config('content.archive_owner_email')), 404);
+        abort_if($owner === null, 404);
 
         // Si imposta solo per questa richiesta e si toglie subito: la pagina è
         // pubblica, e chi la guarda non deve risultare autenticato.

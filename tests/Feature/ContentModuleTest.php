@@ -30,6 +30,7 @@ use App\Models\User;
 use App\Notifications\ContentCadenceReminder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -41,14 +42,14 @@ beforeEach(function () {
     Storage::fake('local');
     config([
         'content.disk' => 'local',
-        'content.personal_ticketing.url' => 'https://pt.test',
-        'content.personal_ticketing.token' => 'segreto',
         'content.personal_ticketing.poll_every' => 0,
         'content.personal_ticketing.poll_for' => 5,
     ]);
 
     $this->user = User::factory()->create(['email' => 'giorgio@example.test', 'app_authentication_secret' => 'PROVA']);
     $this->actingAs($this->user);
+
+    ContentProfile::current()->update(['personal_ticketing_url' => 'https://pt.test', 'personal_ticketing_token' => 'segreto']);
 });
 
 function contentPost(array $attrs = []): ContentPost
@@ -173,7 +174,7 @@ it('l\'intervista prosegue anche se Personal Ticketing non risponde', function (
 });
 
 it('il periodo dell\'intervista parte dalla precedente', function () {
-    config(['content.personal_ticketing.url' => null]);
+    ContentProfile::current()->update(['personal_ticketing_url' => null]);
 
     ContentInterview::create(['since' => now()->subDays(20), 'started_at' => now()->subDays(12), 'finished_at' => now()->subDays(12), 'commitments' => ['Mandare la foto della fiera']]);
 
@@ -185,7 +186,7 @@ it('il periodo dell\'intervista parte dalla precedente', function () {
 });
 
 it('dall\'intervista nascono idee, bozze e impegni', function () {
-    config(['content.personal_ticketing.url' => null]);
+    ContentProfile::current()->update(['personal_ticketing_url' => null]);
     app(StartInterviewTool::class)->run([]);
 
     app(CreateIdeaTool::class)->run(['titolo' => 'Il magazzino senza manuali', 'angolo' => 'Mappare i processi prima di cambiarli', 'canale' => 'linkedin_post', 'estratto' => 'Ero il più giovane del reparto']);
@@ -366,7 +367,7 @@ it('conta per le impressioni solo l\'ultima lettura di ogni canale', function ()
 });
 
 it('l\'archivio pubblico mostra i pubblicati, i più letti in alto, e niente del resto', function () {
-    config(['content.archive_owner_email' => 'giorgio@example.test']);
+    ContentProfile::current()->update(['public_archive' => true]);
     $letto = contentPost(['title' => 'Il più letto', 'status' => PostStatus::Published, 'published_at' => now()->subDays(3), 'body' => 'Testo pubblico']);
     $letto->metrics()->create(['channel' => Channel::LinkedInPost, 'measured_on' => now(), 'impressions' => 5000]);
     contentPost(['title' => 'Bozza segreta', 'status' => PostStatus::Draft, 'body' => 'x']);
@@ -384,9 +385,65 @@ it('l\'archivio pubblico mostra i pubblicati, i più letti in alto, e niente del
     expect(Auth::check())->toBeFalse();
 });
 
-it('senza proprietario configurato l\'archivio non esiste', function () {
-    config(['content.archive_owner_email' => null]);
+it('senza la spunta sul profilo l\'archivio non esiste', function () {
+    Auth::logout();
     $this->get('/contenuti')->assertNotFound();
+});
+
+it('le impostazioni si salvano dal profilo e il token non torna nel browser', function () {
+    Livewire::test(ContentProfilePage::class)
+        ->assertSet('data.personal_ticketing_token', null)
+        ->set('data.substack_feed_url', 'https://esempio.substack.com/feed')
+        ->set('data.weekly_target', 3)
+        ->set('data.public_archive', true)
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertSet('data.personal_ticketing_token', null);
+
+    $profilo = ContentProfile::current()->fresh();
+
+    expect($profilo->substack_feed_url)->toBe('https://esempio.substack.com/feed')
+        ->and($profilo->weekly_target)->toBe(3)
+        ->and($profilo->public_archive)->toBeTrue()
+        // Lasciato vuoto, il token salvato resta.
+        ->and($profilo->personal_ticketing_token)->toBe('segreto')
+        ->and(ContentProfile::archiveOwner()?->is($this->user))->toBeTrue();
+
+    $grezzo = DB::table('content_profiles')->where('id', $profilo->id)->value('personal_ticketing_token');
+    expect($grezzo)->not->toContain('segreto');
+});
+
+it('l\'archivio pubblico può essere di una persona sola', function () {
+    ContentProfile::current()->update(['public_archive' => true]);
+
+    $this->actingAs(User::factory()->create());
+
+    Livewire::test(ContentProfilePage::class)
+        ->set('data.public_archive', true)
+        ->call('save')
+        ->assertHasErrors(['data.public_archive']);
+
+    expect(ContentProfile::archiveOwner()?->is($this->user))->toBeTrue();
+});
+
+it('il token di Personal Ticketing di una persona non vale per un\'altra', function () {
+    Http::fake();
+
+    $this->actingAs(User::factory()->create());
+    $risultato = app(StartInterviewTool::class)->run([]);
+
+    Http::assertNothingSent();
+    expect($risultato->isError)->toBeFalse()
+        ->and(ContentInterview::query()->first()->digest_status)->toBe('skipped');
+});
+
+it('il feed Substack si legge per ogni persona che l\'ha impostato', function () {
+    Http::fake(['esempio.substack.com/*' => Http::response('<rss><channel></channel></rss>')]);
+    ContentProfile::current()->update(['substack_feed_url' => 'https://esempio.substack.com/feed']);
+    Auth::logout();
+
+    $this->artisan('content:sync-substack')->assertSuccessful()->expectsOutputToContain('giorgio@example.test');
+    Http::assertSent(fn ($r) => $r->url() === 'https://esempio.substack.com/feed');
 });
 
 it('il promemoria parte solo se la settimana prossima è sotto l\'obiettivo', function () {

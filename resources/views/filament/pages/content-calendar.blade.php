@@ -1,5 +1,5 @@
 <x-filament-panels::page>
-    @php($target = config('content.weekly_target'))
+    @php($target = \App\Models\ContentProfile::current()->weekly_target)
     <div class="cc-nav">
         <x-filament::button color="gray" size="sm" wire:click="shift(-4)">Indietro</x-filament::button>
         <x-filament::button color="gray" size="sm" wire:click="$set('offset', 0)">Oggi</x-filament::button>

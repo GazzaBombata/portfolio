@@ -1,5 +1,5 @@
 <x-filament-panels::page>
-    @php($target = config('content.weekly_target'))
+    @php($target = \App\Models\ContentProfile::current()->weekly_target)
     <div class="cb-weeks">
         @foreach ($this->weeks() as $w)
             <span @class(['cb-week', 'cb-week--low' => $w['count'] < $target])>

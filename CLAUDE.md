@@ -427,6 +427,15 @@ strani.
   uscire. Allo stesso modo la pubblicazione automatica parte solo con la spunta
   sul canale, e dopo un errore si spegne da sola: riprovare in automatico un
   post rifiutato rischia di pubblicarlo due volte.
+- **Nell'env stanno solo i segreti dell'applicazione.** Tutto quello che è
+  di una persona o che si vuole cambiare senza un deploy (feed Substack,
+  obiettivo settimanale, archivio pubblico, Personal Ticketing) sta nel
+  database e si imposta dal pannello: per i contenuti, sul «Profilo
+  editoriale». Un token che apre i dati di una persona è di quella persona:
+  quello di Personal Ticketing sta cifrato su `content_profiles`, come il token
+  di LinkedIn su `content_accounts`. In env avrebbe dato le riunioni di uno
+  all'intervista dell'altro. Le costanti legate al codice (versione dell'API
+  di LinkedIn, soglie del controllo delle bozze) restano in `config/`.
 - **Gli spunti dalle riunioni arrivano già anonimi da Personal Ticketing.** Il
   filtro sta là, dove si sa quale cliente c'è dietro una riunione; qui arrivano
   solo tema, angolo e pilastro (`App\Content\PersonalTicketing`). Le

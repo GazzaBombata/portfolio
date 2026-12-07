@@ -6,21 +6,18 @@
 */
 return [
 
-    // Dove stanno gli allegati dei post. In produzione va su S3: il disco
-    // dell'istanza è condiviso con TrackFlow e non è nei backup.
-    'disk' => env('CONTENT_DISK', 'local'),
-
     /*
-    | L'archivio pubblico è di una persona sola. Le pagine pubbliche non hanno
-    | un utente autenticato, quindi chi possiede l'archivio si dice qui.
+    | Le impostazioni di una persona (feed Substack, Personal Ticketing,
+    | archivio pubblico, obiettivo settimanale) NON stanno qui: stanno su
+    | content_profiles e si cambiano dal «Profilo editoriale». Nell'env
+    | restano solo i segreti dell'applicazione.
+    |
+    | Dove stanno gli allegati dei post. Con un bucket configurato vanno su
+    | S3: il disco dell'istanza è condiviso con TrackFlow e non è nei backup.
+    | Si ricava dalle credenziali, che nell'env ci sono già, invece di
+    | aggiungere una variabile che dice la stessa cosa.
     */
-    'archive_owner_email' => env('CONTENT_ARCHIVE_OWNER_EMAIL'),
-
-    // Quanti post stanno nella sezione in primo piano dell'archivio.
-    'archive_featured' => 6,
-
-    // Sotto questo numero di uscite programmate la settimana dopo, parte il promemoria.
-    'weekly_target' => 2,
+    'disk' => env('AWS_BUCKET') ? 's3' : 'local',
 
     /*
     | Il controllo delle bozze (App\Content\PostCheck). Le soglie di
@@ -41,12 +38,9 @@ return [
     ],
 
     'personal_ticketing' => [
-        'url' => env('PERSONAL_TICKETING_URL'),
-        // Token Sanctum con il solo permesso content:read.
-        'token' => env('PERSONAL_TICKETING_TOKEN'),
         // Ogni quanti secondi si richiede il digest mentre è in preparazione, e per quanto.
-        'poll_every' => (int) env('PERSONAL_TICKETING_POLL_EVERY', 5),
-        'poll_for' => (int) env('PERSONAL_TICKETING_POLL_FOR', 120),
+        'poll_every' => 5,
+        'poll_for' => 120,
     ],
 
     'linkedin' => [
@@ -55,12 +49,10 @@ return [
         /*
         | La versione dell'API «REST» di LinkedIn, nel formato AAAAMM. LinkedIn
         | ne tiene attive circa dodici: una versione troppo vecchia fa
-        | rispondere 426. Va aggiornata almeno una volta l'anno.
+        | rispondere 426. Sta nel codice perché va insieme al formato delle
+        | chiamate in App\Content\LinkedIn: si aggiorna con un commit, almeno
+        | una volta l'anno, dopo aver letto le note di rilascio.
         */
-        'version' => env('LINKEDIN_API_VERSION', '202606'),
-    ],
-
-    'substack' => [
-        'feed_url' => env('SUBSTACK_FEED_URL', 'https://pmitlogisticatrasporti.substack.com/feed'),
+        'version' => '202606',
     ],
 ];

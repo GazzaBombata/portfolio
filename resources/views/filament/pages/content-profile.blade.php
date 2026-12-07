@@ -19,15 +19,18 @@
                     Non collegato.
                     <x-filament::button size="xs" tag="a" :href="route('content.linkedin.connect')">Collega LinkedIn</x-filament::button>
                 @else
-                    Non configurato: servono LINKEDIN_CLIENT_ID e LINKEDIN_CLIENT_SECRET nell'Environment.
+                    Non configurato: servono LINKEDIN_CLIENT_ID e LINKEDIN_CLIENT_SECRET nell'Environment del server.
                 @endif
             </dd>
             <dt>Personal Ticketing</dt>
             <dd>
                 @if ($this->personalTicketingConfigured())
                     Configurato: l'intervista chiede il digest degli spunti all'avvio.
+                    <span class="cp-actions">
+                        <x-filament::button size="xs" color="danger" wire:click="forgetPersonalTicketingToken">Rimuovi token</x-filament::button>
+                    </span>
                 @else
-                    Non configurato: servono PERSONAL_TICKETING_URL e PERSONAL_TICKETING_TOKEN. L'intervista funziona anche senza.
+                    Non configurato: indirizzo e token si impostano qui sotto. L'intervista funziona anche senza.
                 @endif
             </dd>
         </dl>

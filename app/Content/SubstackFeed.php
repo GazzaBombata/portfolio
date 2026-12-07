@@ -4,6 +4,7 @@ namespace App\Content;
 
 use App\Models\ContentPost;
 use App\Models\ContentPostChannel;
+use App\Models\ContentProfile;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -23,7 +24,13 @@ class SubstackFeed
     /** @return array{matched: array<int, string>, unmatched: array<int, string>} */
     public function sync(): array
     {
-        $risposta = Http::timeout(20)->get((string) config('content.substack.feed_url'));
+        $feed = ContentProfile::current()->substack_feed_url;
+
+        if (blank($feed)) {
+            throw new RuntimeException('Manca l\'indirizzo del feed Substack nel Profilo editoriale.');
+        }
+
+        $risposta = Http::timeout(20)->get($feed);
 
         if (! $risposta->successful()) {
             throw new RuntimeException('Il feed di Substack ha risposto '.$risposta->status().'.');

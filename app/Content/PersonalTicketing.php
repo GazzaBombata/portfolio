@@ -2,6 +2,7 @@
 
 namespace App\Content;
 
+use App\Models\ContentProfile;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
@@ -17,12 +18,15 @@ use RuntimeException;
  *
  * Il digest richiede una chiamata al modello, quindi Personal Ticketing lo
  * prepara in coda: si chiede, poi si torna a guardare finché non è pronto.
+ *
+ * Indirizzo e token sono del profilo di chi fa l'intervista: il token apre le
+ * riunioni di una persona sola, e non può valere per tutta l'applicazione.
  */
 class PersonalTicketing
 {
     public static function configured(): bool
     {
-        return filled(config('content.personal_ticketing.url')) && filled(config('content.personal_ticketing.token'));
+        return ContentProfile::current()->personalTicketingReady();
     }
 
     /**
@@ -32,7 +36,7 @@ class PersonalTicketing
     public function digest(CarbonInterface $since, array $pillars): array
     {
         if (! static::configured()) {
-            throw new RuntimeException('Personal Ticketing non è configurato: mancano PERSONAL_TICKETING_URL o PERSONAL_TICKETING_TOKEN.');
+            throw new RuntimeException('Personal Ticketing non è configurato: indirizzo e token si impostano nel Profilo editoriale.');
         }
 
         $risposta = $this->client()->post('/api/content-digests', [
@@ -76,8 +80,10 @@ class PersonalTicketing
 
     private function client(): PendingRequest
     {
-        return Http::baseUrl(rtrim((string) config('content.personal_ticketing.url'), '/'))
-            ->withToken((string) config('content.personal_ticketing.token'))
+        $profilo = ContentProfile::current();
+
+        return Http::baseUrl(rtrim((string) $profilo->personal_ticketing_url, '/'))
+            ->withToken((string) $profilo->personal_ticketing_token)
             ->acceptJson()
             ->timeout(20);
     }
