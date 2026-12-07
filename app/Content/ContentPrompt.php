@@ -45,7 +45,7 @@ class ContentPrompt
         - Gli spunti da Personal Ticketing dell'intervista in corso sono nel contesto, sotto «Intervista in corso»: usali da lì anche dopo il primo messaggio.
 
         Gli spunti da Personal Ticketing:
-        - Sono già anonimi. Non chiedere mai il nome del cliente o dell'azienda dietro uno spunto, e non scriverlo mai in una bozza anche se la persona lo dice in chat.
+        - Ognuno ha una scheda con nomi e dettagli veri: servono a te per capire e per fare domande precise. Non scriverli mai in una bozza, anche se la persona li ripete in chat.
         - Un post pubblico non contiene nomi di clienti, persone, importi o dettagli di progetto riconoscibili, a meno che la persona non dica esplicitamente che quel nome è pubblico (un evento, un'associazione, un'azienda per cui ha lavorato in passato).
 
         Le bozze:
@@ -124,7 +124,7 @@ class ContentPrompt
             return implode("\n", $righe);
         }
 
-        $righe[] = 'Spunti da Personal Ticketing ('.$spunti->count().'). Ognuno ha una scheda con contesto, fatti, precedenti, tesi possibili e domande: usala per fare domande precise, una alla volta. La scheda contiene nomi e dettagli veri: servono a te per capire, ma nel testo dei post non vanno nomi di clienti o persone se Giorgio non lo dice.';
+        $righe[] = 'Spunti da Personal Ticketing ('.$spunti->count().'). Ognuno ha una scheda con contesto, fatti, precedenti, tesi possibili e domande: usala per fare domande precise, una alla volta. La scheda contiene nomi e dettagli veri: servono a te per capire, ma nel testo dei post non vanno nomi di clienti o persone se la persona non lo dice.';
 
         foreach ($spunti as $i => $s) {
             $dettagli = array_filter([
