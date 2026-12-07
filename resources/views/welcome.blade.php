@@ -12,7 +12,7 @@
     <meta property="og:description" content="Lavoro tra business, operations e IT su processi complessi e sistemi che non si parlano tra loro.">
     <meta property="og:type" content="profile">
     <meta property="og:url" content="https://giorgiogiotto.it">
-    <meta property="og:image" content="https://giorgiogiotto.it/images/giorgio-giotto-640.jpg">
+    <meta property="og:image" content="https://giorgiogiotto.it/images/giorgio-giotto-640.jpg?v=2">
     <meta name="twitter:card" content="summary">
 
     {{-- Icone.
@@ -43,8 +43,8 @@
              secondi se sono la persona giusta. --}}
         <header class="pt-20 pb-16 sm:pt-28">
             <div class="flex items-center gap-5 sm:gap-6">
-                <img src="/images/giorgio-giotto-320.jpg"
-                     srcset="/images/giorgio-giotto-320.jpg 1x, /images/giorgio-giotto-640.jpg 2x"
+                <img src="/images/giorgio-giotto-320.jpg?v=2"
+                     srcset="/images/giorgio-giotto-320.jpg?v=2 1x, /images/giorgio-giotto-640.jpg?v=2 2x"
                      alt="Giorgio Giotto" width="112" height="112"
                      class="h-20 w-20 shrink-0 rounded-full object-cover ring-1 ring-black/10 sm:h-28 sm:w-28">
                 <h1 class="text-4xl font-bold tracking-tight sm:text-5xl">Giorgio Giotto</h1>
