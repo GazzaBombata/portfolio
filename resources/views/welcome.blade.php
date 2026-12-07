@@ -84,46 +84,45 @@
         <hr class="border-black/8">
 
         {{-- ── Cosa faccio ──────────────────────────────────────────────
-             Le quattro cose in cui le aziende mi cercano, dette come le
-             direbbe chi ha il problema — non come le direbbe un catalogo
-             di servizi. --}}
+             Le quattro attività, nell'ordine in cui avvengono in un
+             progetto: si parte dai processi, si arriva agli strumenti. --}}
         <section class="py-16">
             <h2 class="text-sm font-semibold uppercase tracking-widest text-[#8a8a84]">Cosa faccio</h2>
 
             <dl class="mt-8 grid gap-8 sm:grid-cols-2">
                 <div>
-                    <dt class="font-semibold">Analizzo e ripenso i processi</dt>
+                    <dt class="font-semibold">Analisi dei processi</dt>
                     <dd class="mt-1.5 text-[#3d3d3a] leading-relaxed">
-                        Prima di cambiare uno strumento, capire come si lavora davvero — non come
-                        dice il manuale.
+                        Analizzo come lavora l'azienda e le sue procedure, dalla A alla Z.
                     </dd>
                 </div>
                 <div>
-                    <dt class="font-semibold">Integro i sistemi che avete già</dt>
+                    <dt class="font-semibold">Dalle esigenze operative ai requisiti tecnici</dt>
                     <dd class="mt-1.5 text-[#3d3d3a] leading-relaxed">
-                        Far parlare gestionali, portali e strumenti nuovi senza buttare via quello
-                        che funziona.
+                        Traduco le necessità operative in requisiti tecnici, e viceversa. Metto in
+                        contatto chi lavora nelle operations con chi sviluppa i sistemi.
                     </dd>
                 </div>
                 <div>
-                    <dt class="font-semibold">Governo progetti con molti attori</dt>
+                    <dt class="font-semibold">Coordinamento di scadenze e attori</dt>
                     <dd class="mt-1.5 text-[#3d3d3a] leading-relaxed">
-                        Committente, fornitori, IT e operations: tenere insieme obiettivi che non
-                        coincidono.
+                        Committente, fornitori, IT e operations. Coordino il team di progetto per
+                        implementare la soluzione che ottimizza il lavoro di tutti.
                     </dd>
                 </div>
                 <div>
-                    <dt class="font-semibold">Traduco il business in tecnica</dt>
+                    <dt class="font-semibold">Strategia digitale e software</dt>
                     <dd class="mt-1.5 text-[#3d3d3a] leading-relaxed">
-                        E viceversa. È la parte che di solito manca, ed è quella che fa fallire i
-                        progetti.
+                        Accompagno la scelta dei software, aiuto a sfruttare meglio quelli già in
+                        uso e, dove serve, ne sviluppo di nuovi.
                     </dd>
                 </div>
             </dl>
 
             <p class="mt-10 text-[#3d3d3a] leading-relaxed">
-                Il mio approccio è semplice: partire da come funzionano davvero le cose, lavorare
-                per iterazioni, costruire soluzioni che reggano sul campo e non solo sulla carta.
+                L'approccio di G8 Labs parte dall'analisi dei processi. L'obiettivo è aumentare
+                produttività, efficacia ed efficienza, migliorando i processi operativi con
+                soluzioni digitali coerenti con la strategia dell'azienda.
             </p>
         </section>
 
