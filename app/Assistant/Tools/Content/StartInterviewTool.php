@@ -8,10 +8,10 @@ use App\Assistant\ToolResult;
 use App\Content\Channel;
 use App\Content\PersonalTicketing;
 use App\Content\PostStatus;
+use App\Jobs\FetchDigestJob;
 use App\Models\ContentInterview;
 use App\Models\ContentPost;
 use App\Models\ContentProfile;
-use App\Models\ContentSource;
 use Carbon\CarbonImmutable;
 use Throwable;
 
@@ -33,7 +33,7 @@ class StartInterviewTool implements ChangesSomething, Tool
 
     public function description(): string
     {
-        return 'Apre l\'intervista settimanale. Restituisce i post in lavorazione, le uscite programmate, gli impegni lasciati aperti dall\'intervista precedente e gli spunti anonimi arrivati da Personal Ticketing (riunioni, email, eventi). Chiamalo una volta all\'inizio di ogni intervista.';
+        return 'Apre l\'intervista settimanale. Restituisce i post in lavorazione, le uscite programmate, gli impegni lasciati aperti dall\'intervista precedente e chiede a Personal Ticketing gli spunti della settimana (riunioni, email, eventi), che arrivano con una scheda ciascuno dopo qualche minuto. Chiamalo una volta all\'inizio di ogni intervista.';
     }
 
     public function schema(): array
@@ -65,6 +65,10 @@ class StartInterviewTool implements ChangesSomething, Tool
         return ToolResult::ok($this->briefing($intervista, $precedente, riaperta: false), 'Intervista aperta, spunti: '.$intervista->sources()->where('kind', 'personal_ticketing')->count());
     }
 
+    /**
+     * Chiede il digest e affida il ritiro a FetchDigestJob: le schede
+     * richiedono qualche minuto, e l'intervista intanto comincia dal resto.
+     */
     private function loadDigest(ContentInterview $intervista, CarbonImmutable $since): void
     {
         if (! PersonalTicketing::configured()) {
@@ -73,8 +77,21 @@ class StartInterviewTool implements ChangesSomething, Tool
             return;
         }
 
+        $profilo = ContentProfile::current();
+
+        // I titoli dei post recenti, così gli argomenti proposti sono nuovi.
+        $recenti = ContentPost::query()
+            ->whereNot('status', PostStatus::Discarded)
+            ->latest('id')
+            ->limit(30)
+            ->pluck('title')
+            ->filter()
+            ->map(fn ($t): string => mb_substr((string) $t, 0, 200))
+            ->values()
+            ->all();
+
         try {
-            $digest = ($this->pt ?? app(PersonalTicketing::class))->digest($since, ContentProfile::current()->pillarList());
+            $id = ($this->pt ?? app(PersonalTicketing::class))->request($since, $profilo->pillarList(), $profilo->body, $recenti);
         } catch (Throwable $e) {
             // L'intervista va avanti anche senza: gli spunti sono un aiuto, non la base.
             $intervista->update(['digest_status' => 'failed', 'digest_error' => mb_substr($e->getMessage(), 0, 250)]);
@@ -82,21 +99,9 @@ class StartInterviewTool implements ChangesSomething, Tool
             return;
         }
 
-        foreach ($digest['items'] as $item) {
-            ContentSource::create([
-                'content_interview_id' => $intervista->id,
-                'kind' => 'personal_ticketing',
-                'title' => mb_substr((string) $item['theme'], 0, 250),
-                'excerpt' => (string) ($item['angle'] ?? ''),
-                'payload' => [
-                    'pillar' => $item['pillar'] ?? null,
-                    'source_kind' => $item['source_kind'] ?? null,
-                    'event_date' => $item['event_date'] ?? null,
-                ],
-            ]);
-        }
+        $intervista->update(['digest_status' => 'pending', 'digest_id' => $id, 'digest_error' => null]);
 
-        $intervista->update(['digest_status' => 'ready']);
+        FetchDigestJob::dispatch((int) $intervista->user_id, (int) $intervista->id);
     }
 
     private function briefing(ContentInterview $intervista, ?ContentInterview $precedente, bool $riaperta): string
@@ -138,7 +143,8 @@ class StartInterviewTool implements ChangesSomething, Tool
         $righe[] = '';
 
         $righe[] = match ($intervista->digest_status) {
-            'ready' => 'SPUNTI DA PERSONAL TICKETING ('.$spunti->count().'), già anonimi. Non chiedere e non nominare clienti, persone o importi:',
+            'ready' => 'SPUNTI DA PERSONAL TICKETING ('.$spunti->count().'), con una scheda ciascuno. Le schede le trovi nel contesto, a ogni turno:',
+            'pending' => 'SPUNTI DA PERSONAL TICKETING: in preparazione, arrivano fra qualche minuto e compariranno nel contesto da soli. Intanto comincia dai post in lavorazione e dagli impegni.',
             'failed' => 'SPUNTI DA PERSONAL TICKETING: non disponibili ('.$intervista->digest_error.'). Dillo in una riga e prosegui senza.',
             default => 'SPUNTI DA PERSONAL TICKETING: non configurato, si prosegue senza.',
         };

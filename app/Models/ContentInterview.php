@@ -10,7 +10,7 @@ class ContentInterview extends Model
 {
     use BelongsToUser;
 
-    protected $fillable = ['since', 'started_at', 'finished_at', 'digest_status', 'digest_error', 'summary', 'commitments'];
+    protected $fillable = ['since', 'started_at', 'finished_at', 'digest_status', 'digest_error', 'digest_id', 'summary', 'commitments'];
 
     protected function casts(): array
     {

@@ -11,6 +11,7 @@ use App\Content\ContentPrompt;
 use App\Content\LinkedIn;
 use App\Content\MetricsImport;
 use App\Content\NotionExport;
+use App\Content\PersonalTicketing;
 use App\Content\PostCheck;
 use App\Content\PostStatus;
 use App\Filament\Pages\ContentAssistant;
@@ -21,6 +22,7 @@ use App\Filament\Pages\ContentProfilePage;
 use App\Filament\Resources\ContentPosts\Pages\EditContentPost;
 use App\Filament\Resources\ContentPosts\Pages\ListContentPosts;
 use App\Filament\Resources\PressArticles\Pages\ManagePressArticles;
+use App\Jobs\FetchDigestJob;
 use App\Models\ContentAccount;
 use App\Models\ContentInterview;
 use App\Models\ContentMetric;
@@ -36,6 +38,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
@@ -45,8 +48,6 @@ beforeEach(function () {
     Storage::fake('local');
     config([
         'content.disk' => 'local',
-        'content.personal_ticketing.poll_every' => 0,
-        'content.personal_ticketing.poll_for' => 5,
     ]);
 
     $this->user = User::factory()->create(['email' => 'giorgio@example.test', 'app_authentication_secret' => 'PROVA']);
@@ -147,7 +148,7 @@ it('l\'intervista chiede il digest a Personal Ticketing e lo salva come fonti', 
         'pt.test/api/content-digests/7' => Http::sequence()
             ->push(['id' => 7, 'status' => 'pending', 'items' => []])
             ->push(['id' => 7, 'status' => 'ready', 'since' => '2026-11-21', 'until' => '2026-11-28', 'items' => [
-                ['theme' => 'Cut-over con anagrafiche sporche', 'angle' => 'Pulire prima di migrare', 'pillar' => 'Processi e sistemi', 'source_kind' => 'meeting', 'event_date' => null],
+                ['theme' => 'Cut-over con anagrafiche sporche', 'angle' => 'Pulire prima di migrare', 'dossier' => "## Contesto\nIl cliente Rossi migra il gestionale.", 'pillar' => 'Processi e sistemi', 'source_kind' => 'meeting', 'event_date' => null],
             ], 'error' => null]),
     ]);
 
@@ -163,7 +164,12 @@ it('l\'intervista chiede il digest a Personal Ticketing e lo salva come fonti', 
 
     Http::assertSent(fn ($r) => $r->url() === 'https://pt.test/api/content-digests'
         && $r->hasHeader('Authorization', 'Bearer segreto')
-        && $r['pillars'] === ContentProfile::DEFAULT_PILLARS);
+        && $r['pillars'] === ContentProfile::DEFAULT_PILLARS
+        && $r['recent_posts'] === ['In revisione']);
+
+    // La scheda arriva con lo spunto e resta nel contesto dell'intervista.
+    expect(ContentSource::query()->first()->payload['dossier'])->toContain('Il cliente Rossi')
+        ->and(ContentPrompt::context())->toContain('Il cliente Rossi migra il gestionale');
 
     // Il risultato dello strumento non resta nello storico: gli spunti devono
     // tornare dal contesto a ogni turno, finché l'intervista è aperta.
@@ -580,4 +586,47 @@ it('la scheda del post mostra il controllo del testo', function () {
         ->assertSuccessful()
         ->assertSee('Controllo del testo')
         ->assertSee('Da correggere');
+});
+
+it('l\'intervista parte subito e gli spunti arrivano quando le schede sono pronte', function () {
+    Queue::fake();
+    Http::fake([
+        'pt.test/api/content-digests' => Http::response(['id' => 9, 'status' => 'pending'], 202),
+        'pt.test/api/content-digests/9' => Http::sequence()
+            ->push(['id' => 9, 'status' => 'pending', 'items' => []])
+            ->push(['id' => 9, 'status' => 'ready', 'items' => [
+                ['theme' => 'Preventivi scomposti', 'angle' => 'Separare le voci', 'dossier' => '## Contesto', 'pillar' => null, 'source_kind' => 'meeting', 'event_date' => null],
+            ]]),
+    ]);
+
+    $risultato = app(StartInterviewTool::class)->run([]);
+    $intervista = ContentInterview::query()->first();
+
+    expect($risultato->content)->toContain('in preparazione')
+        ->and($intervista->digest_status)->toBe('pending')
+        ->and($intervista->digest_id)->toBe(9)
+        ->and(ContentPrompt::context())->toContain('in preparazione');
+    Queue::assertPushed(FetchDigestJob::class);
+
+    // Primo giro: non è pronto, il job si rimette in coda.
+    (new FetchDigestJob($this->user->id, $intervista->id))->handle(app(PersonalTicketing::class));
+    Queue::assertPushed(FetchDigestJob::class, fn (FetchDigestJob $j): bool => $j->attempt === 2);
+    expect($intervista->fresh()->digest_status)->toBe('pending');
+
+    // Secondo giro: pronto, gli spunti entrano fra le fonti.
+    (new FetchDigestJob($this->user->id, $intervista->id, 2))->handle(app(PersonalTicketing::class));
+    expect($intervista->fresh()->digest_status)->toBe('ready')
+        ->and(ContentSource::query()->where('kind', 'personal_ticketing')->value('title'))->toBe('Preventivi scomposti')
+        ->and(auth()->id())->toBe($this->user->id);
+});
+
+it('il ritiro del digest si arrende dopo mezz\'ora', function () {
+    Queue::fake();
+    Http::fake(['pt.test/*' => Http::response(['id' => 9, 'status' => 'pending', 'items' => []])]);
+    $intervista = ContentInterview::create(['since' => now()->subDays(7), 'started_at' => now(), 'digest_status' => 'pending', 'digest_id' => 9]);
+
+    (new FetchDigestJob($this->user->id, $intervista->id, FetchDigestJob::MAX_ATTEMPTS))->handle(app(PersonalTicketing::class));
+
+    expect($intervista->fresh()->digest_status)->toBe('failed');
+    Queue::assertNothingPushed();
 });
