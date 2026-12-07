@@ -210,6 +210,7 @@
         <footer class="flex flex-col gap-4 py-12 text-sm text-[#8a8a84] sm:flex-row sm:items-center sm:justify-between">
             <p>Giorgio Giotto · Brescia</p>
             <div class="flex gap-5">
+                <a href="{{ route('content.archive') }}" class="hover:text-[#1a5490]">Post</a>
                 <a href="https://www.linkedin.com/in/giorgiogiotto/" target="_blank" rel="noopener" class="hover:text-[#1a5490]">LinkedIn</a>
                 <a href="https://pmitlogisticatrasporti.substack.com/" target="_blank" rel="noopener" class="hover:text-[#1a5490]">Newsletter</a>
                 <a href="https://g8labs.it" target="_blank" rel="noopener" class="hover:text-[#1a5490]">G8 Labs</a>

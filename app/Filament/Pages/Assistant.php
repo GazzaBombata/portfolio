@@ -30,6 +30,26 @@ abstract class Assistant extends Page
 
     public string $question = '';
 
+    /**
+     * Il messaggio scritto mentre l'assistente rispondeva.
+     *
+     * Il campo resta aperto apposta: il pensiero successivo arriva quasi sempre
+     * durante la risposta. Ma due turni insieme sulla stessa conversazione si
+     * scriverebbero addosso, quindi aspetta qui e parte da solo appena il turno
+     * finisce, o appena lo si ferma. Si vede che aspetta: un messaggio in coda
+     * invisibile non si distingue da uno perso.
+     */
+    public string $queued = '';
+
+    /**
+     * Oltre questo, in secondi, una riga `pending` non è un turno lento: è un
+     * turno che nessuno ha preso in carico (worker fermo) o che è morto senza
+     * passare da `failed()`. Senza un limite la pagina si ricaricherebbe per
+     * sempre, e ogni messaggio nuovo resterebbe in coda dietro a lei. È il
+     * timeout del job più un margine per l'attesa in coda.
+     */
+    private const THINKING_FOR_AT_MOST = 360;
+
     /** Il modello di questa conversazione: si cambia dal menu in alto. */
     public ?string $chatModel = null;
 
@@ -62,23 +82,29 @@ abstract class Assistant extends Page
     public function modelOptions(): array
     {
         $etichette = (array) config('ai.assistant_models', []);
-        $catalogo = app(ModelCatalog::class)->names();
 
-        $ids = Pricing::models();
-        $predefinito = static::defaultModel();
-        if (! in_array($predefinito, $ids, true)) {
-            $ids[] = $predefinito;
+        /*
+         * Il menu è l'elenco delle ETICHETTE, filtrato dal listino.
+         *
+         * Partire dal listino legava le due cose: togliere un modello vecchio
+         * dal menu voleva dire togliergli il prezzo, e senza prezzo
+         * `ensurePriced()` rifiuta anche le chat che ci girano ancora sopra.
+         * Separati, il listino autorizza la spesa e le etichette dicono cosa si
+         * offre. Il prezzo resta il cancello: un'etichetta senza prezzo non
+         * compare. Personal Ticketing ha fatto la stessa correzione l'1/10/2026
+         * (`2c0c9aa`).
+         */
+        $opzioni = [];
+        foreach ($etichette as $id => $etichetta) {
+            if (Pricing::isPriced((string) $id)) {
+                $opzioni[(string) $id] = (string) $etichetta;
+            }
         }
 
-        $opzioni = [];
-        foreach ($ids as $id) {
-            // La variante datata di un modello già in elenco è lo stesso
-            // modello: nel listino ci sta come rete di sicurezza, nel menu no.
-            if (ModelCatalog::isKnownAs($id, array_keys($opzioni)) && ! isset($etichette[$id])) {
-                continue;
-            }
-
-            $opzioni[$id] = $etichette[$id] ?? ($catalogo[$id] ?? $id);
+        // Il predefinito si può scegliere sempre, anche senza etichetta.
+        $predefinito = static::defaultModel();
+        if (! isset($opzioni[$predefinito])) {
+            $opzioni[$predefinito] = app(ModelCatalog::class)->names()[$predefinito] ?? $predefinito;
         }
 
         return $opzioni;
@@ -133,13 +159,45 @@ abstract class Assistant extends Page
         return AssistantMessage::query()->where('topic', $this->topic()->value)->orderBy('id')->get();
     }
 
+    /**
+     * Il nome breve del modello di una risposta, per la riga sotto la bolla.
+     *
+     * Le etichette del menu portano anche il perché («— il più economico»):
+     * sotto ogni risposta basta il nome.
+     */
+    public function modelName(?string $id): ?string
+    {
+        if (blank($id)) {
+            return null;
+        }
+
+        $etichetta = (string) (config("ai.assistant_models.{$id}") ?? $id);
+
+        return trim(explode('—', $etichetta)[0]);
+    }
+
     /** C'è un turno in corso: è quello che tiene la pagina ad aggiornarsi. */
     #[Computed]
     public function thinking(): bool
     {
+        return $this->turnInProgress();
+    }
+
+    /**
+     * La stessa domanda di `thinking`, senza la cache di Livewire.
+     *
+     * Una proprietà calcolata vale per tutta la richiesta, e questa risposta
+     * cambia dentro la richiesta: `send()` la legge prima di aprire il turno.
+     * Personal Ticketing ci ha perso la ricarica automatica (`421dc9b`): la
+     * pagina veniva disegnata senza `wire:poll` e la risposta non si vedeva
+     * fino a un F5.
+     */
+    private function turnInProgress(): bool
+    {
         return AssistantMessage::query()
             ->where('topic', $this->topic()->value)
             ->where('status', 'pending')
+            ->where('created_at', '>=', now()->subSeconds(self::THINKING_FOR_AT_MOST))
             ->exists();
     }
 
@@ -148,6 +206,14 @@ abstract class Assistant extends Page
         $testo = trim($this->question);
 
         if ($testo === '') {
+            return;
+        }
+
+        // Un turno alla volta, ma il messaggio non sparisce: aspetta.
+        if ($this->turnInProgress()) {
+            $this->queued = $testo;
+            $this->question = '';
+
             return;
         }
 
@@ -184,10 +250,28 @@ abstract class Assistant extends Page
         RunAssistantTurn::dispatch(Auth::id(), $risposta->id, $testo, $this->topic(), $modello);
     }
 
-    /** Chiamata dal polling mentre un turno è in corso. */
+    /**
+     * Chiamata dal polling mentre un turno è in corso. Se il turno è finito e
+     * c'è un messaggio in attesa, lo manda.
+     */
     public function refreshMessages(): void
     {
         unset($this->messages, $this->thinking, $this->costoDelMese);
+
+        $this->flushQueued();
+    }
+
+    /** Manda il messaggio in attesa, se adesso c'è posto. */
+    public function flushQueued(): void
+    {
+        if ($this->queued === '' || $this->turnInProgress()) {
+            return;
+        }
+
+        $this->question = $this->queued;
+        $this->queued = '';
+
+        $this->send();
     }
 
     /**
@@ -205,11 +289,15 @@ abstract class Assistant extends Page
             ->update(['status' => 'stopped']);
 
         unset($this->messages, $this->thinking, $this->costoDelMese);
+
+        // «Parte appena ha finito, o appena la fermi»: la seconda metà è questa.
+        $this->flushQueued();
     }
 
     public function clear(): void
     {
         AssistantMessage::query()->where('topic', $this->topic()->value)->delete();
+        $this->queued = '';
         unset($this->messages, $this->thinking, $this->costoDelMese);
     }
 }

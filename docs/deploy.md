@@ -112,6 +112,20 @@ lunghi e non ricaricano codice né configurazione a caldo. Il sintomo tipico di
 una dimenticanza è un job che fallisce per "config mancante" e che a mano non si
 riproduce.
 
+## Modulo contenuti
+
+Al primo deploy del modulo servono tre cose oltre alla migrazione, descritte
+in `docs/contenuti.md`:
+
+1. nell'Environment solo i segreti: le `AWS_*` del bucket degli allegati e,
+   quando c'è l'app, `LINKEDIN_CLIENT_ID` e `LINKEDIN_CLIENT_SECRET`. Feed
+   Substack, archivio pubblico e Personal Ticketing si impostano dal pannello,
+   «Profilo editoriale»;
+2. lo **Scheduler** di Forge con `schedule:run` ogni minuto, che finora non
+   serviva: senza, pubblicazione automatica, link Substack e promemoria non
+   partono e niente lo segnala;
+3. l'import della board Notion da riga di comando, una volta.
+
 ## Manutenzione arretrata
 
 - Reboot: al 21/08/2026 il server aveva **591 giorni di uptime**, quindi un
