@@ -460,6 +460,14 @@ strani.
   trascrizioni delle call con Scaling Tales non stanno nel repository: il
   prompt (`App\Content\ContentPrompt`) ne contiene solo qualche domanda
   riscritta. Se Personal Ticketing non risponde, l'intervista va avanti senza.
+- **L'intervista si può fare fuori dal sito** (dal 09/12/2026,
+  `InterviewPackage` e `InterviewImport`, vedi `docs/contenuti.md`). Con le
+  schede di Personal Ticketing nel contesto un'intervista su Opus costa
+  qualche dollaro a token, e gli abbonamenti a forfait ci sono già. Il ritorno
+  è un JSON scritto da un modello che non vede la board: si mostra in
+  anteprima, un errore blocca tutto, valgono le regole degli strumenti (niente
+  Pubblicato, niente Programmato senza data) e l'import chiude l'intervista,
+  così lo stesso file non crea due volte le stesse idee.
 - **Le impressioni di un post sono l'ultima lettura per canale, sommate fra i
   canali** (`ContentPost::latestImpressions()`). Le letture sono cumulative:
   sommarle tutte conterebbe la stessa impressione una volta per ogni giorno in

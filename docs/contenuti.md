@@ -119,6 +119,42 @@ Scheduler → `php8.4 /home/giorgiogiotto/giorgiogiotto.it/current/artisan sched
 ogni minuto, come utente `giorgiogiotto`. Il percorso esatto va verificato
 sul server.
 
+## Intervista fuori dal sito
+
+Dal 09/12/2026 l'intervista si può fare anche su ChatGPT o claude.ai, con gli
+abbonamenti a forfait invece che a token. La chat del sito resta disponibile.
+
+1. **Interviste → Prepara intervista esterna.** Apre l'intervista di oggi e
+   chiede il digest a Personal Ticketing, come `avvia_intervista`. La pagina si
+   aggiorna ogni 20 secondi finché gli spunti sono in preparazione.
+2. **Scarica pacchetto.** Un file Markdown (`App\Content\InterviewPackage`)
+   con le istruzioni dell'intervista e le regole di stile, il profilo
+   editoriale, la board con i testi dei post in lavorazione, gli ultimi 12 post
+   pubblicati, gli impegni aperti, gli spunti **con le schede intere** e il
+   formato del file di ritorno.
+3. L'intervista si fa nella chat esterna. Alla fine la chat crea un file JSON
+   (`intervista-contenuti/1`): idee nuove (con la bozza, se approvata), modifiche
+   ai post della board, riassunto e impegni.
+4. **Importa risultato.** Si carica il file o si incolla la risposta (il blocco
+   di codice si trova da solo). Prima l'anteprima, poi la conferma
+   (`App\Content\InterviewImport`).
+
+Regole dell'import:
+- un errore blocca tutto, prima di toccare qualunque riga: un post che non
+  esiste, una data fuori formato, un canale inventato;
+- `published` non è ammesso e un post già pubblicato non si modifica;
+  `scheduled` richiede una data;
+- l'import chiude l'intervista, e un'intervista chiusa non si reimporta: è ciò
+  che impedisce di creare due volte le stesse idee;
+- una fonte di Personal Ticketing che non appartiene all'intervista è un
+  avviso: l'idea si crea senza collegarla;
+- il controllo delle bozze gira sui testi importati e le sue voci «da
+  correggere» compaiono nell'anteprima.
+
+Le schede contengono nomi veri di clienti: il pacchetto li porta fuori dal
+sito. È una scelta di Giorgio; sulle chat esterne conviene tenere spento
+l'uso delle conversazioni per l'addestramento.
+
 ## Controllo delle bozze
 
 `App\Content\PostCheck` conta quello che si può contare: lunghezza, righe del

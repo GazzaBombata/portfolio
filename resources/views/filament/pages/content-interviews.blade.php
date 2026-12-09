@@ -1,6 +1,10 @@
 <x-filament-panels::page>
+    @if ($this->openInterview()?->digest_status === 'pending')
+        <div wire:poll.20s></div>
+    @endif
+
     <p class="ci-hint">
-        L'intervista si avvia dalla chat <a href="{{ \App\Filament\Pages\ContentAssistant::getUrl() }}">Editor contenuti</a>, scrivendo per esempio «facciamo l'intervista di questa settimana».
+        L'intervista si fa in due modi. Dalla chat <a href="{{ \App\Filament\Pages\ContentAssistant::getUrl() }}">Editor contenuti</a>, scrivendo per esempio «facciamo l'intervista di questa settimana». Oppure fuori dal sito: «Prepara intervista esterna», poi «Scarica pacchetto» e caricalo su ChatGPT o Claude; a fine intervista la chat crea un file JSON da riportare con «Importa risultato».
     </p>
 
     @forelse ($this->interviews() as $i)
