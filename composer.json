@@ -97,6 +97,12 @@
         },
         "platform": {
             "php": "8.4.1"
+        },
+        "audit": {
+            "ignore": {
+                "PKSA-4hy6-m98j-dz9f": "CVE-2026-114508: intervallo pubblicato '>=12.45.0|<13.27.0', con | al posto di , copre ogni versione. Corretto nella 13.27.0; il progetto è alla 13.46.0. Verificato il 10/12/2026.",
+                "PKSA-8qx3-n5y5-vvnd": "CVE-2025-27515: intervallo pubblicato '<11.44.1|>=12|<12.1.1', con | al posto di , copre ogni versione dalla 12. Corretto nella 12.1.1; il progetto è alla 13.46.0. Verificato il 10/12/2026."
+            }
         }
     },
     "minimum-stability": "stable",
