@@ -23,6 +23,7 @@ use App\Filament\Resources\ContentPosts\Pages\EditContentPost;
 use App\Filament\Resources\ContentPosts\Pages\ListContentPosts;
 use App\Filament\Resources\PressArticles\Pages\ManagePressArticles;
 use App\Jobs\FetchDigestJob;
+use App\Jobs\PublishToLinkedInJob;
 use App\Models\ContentAccount;
 use App\Models\ContentInterview;
 use App\Models\ContentMetric;
@@ -40,6 +41,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
 use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
@@ -271,6 +273,78 @@ it('pubblica solo i programmati con la pubblicazione automatica', function () {
     expect($si->fresh()->status)->toBe(PostStatus::Published)
         ->and($no->fresh()->status)->toBe(PostStatus::Scheduled);
     Http::assertSentCount(1);
+});
+
+it('pubblica su LinkedIn il video allegato, caricato a pezzi', function () {
+    ContentAccount::create(['provider' => 'linkedin', 'external_id' => 'abc', 'access_token' => 't', 'expires_at' => now()->addMonth()]);
+    Storage::disk('local')->put('content/x/CTA.mp4', str_repeat('v', 10));
+    $p = contentPost(['status' => PostStatus::Review, 'body' => 'Testo', 'attachments' => ['content/x/note.pdf', 'content/x/CTA.mp4']]);
+    Storage::disk('local')->put('content/x/note.pdf', 'pdf');
+
+    Http::fake([
+        'api.linkedin.com/rest/videos?action=initializeUpload' => Http::response(['value' => [
+            'video' => 'urn:li:video:V1',
+            'uploadToken' => '',
+            'uploadInstructions' => [
+                ['uploadUrl' => 'https://upload.test/1', 'firstByte' => 0, 'lastByte' => 5],
+                ['uploadUrl' => 'https://upload.test/2', 'firstByte' => 6, 'lastByte' => 9],
+            ],
+        ]]),
+        'upload.test/1' => Http::response('', 200, ['ETag' => '"e1"']),
+        'upload.test/2' => Http::response('', 200, ['ETag' => '"e2"']),
+        'api.linkedin.com/rest/videos?action=finalizeUpload' => Http::response('', 200),
+        'api.linkedin.com/rest/videos/*' => Http::sequence()->push(['status' => 'PROCESSING'])->push(['status' => 'AVAILABLE']),
+        'api.linkedin.com/rest/posts' => Http::response('', 201, ['x-restli-id' => 'urn:li:share:7']),
+    ]);
+    Sleep::fake();
+
+    app(LinkedIn::class)->publish($p);
+
+    Http::assertSent(fn ($r) => $r->url() === 'https://upload.test/2' && $r->body() === 'vvvv');
+    Http::assertSent(fn ($r) => str_contains($r->url(), 'finalizeUpload') && $r['finalizeUploadRequest']['uploadedPartIds'] === ['e1', 'e2']);
+    Http::assertSent(fn ($r) => str_ends_with($r->url(), '/rest/posts') && $r['content']['media']['id'] === 'urn:li:video:V1');
+    expect($p->fresh()->status)->toBe(PostStatus::Published);
+});
+
+it('un video che LinkedIn non elabora non pubblica il post', function () {
+    ContentAccount::create(['provider' => 'linkedin', 'external_id' => 'abc', 'access_token' => 't']);
+    Storage::disk('local')->put('content/x/CTA.mp4', 'video');
+    $p = contentPost(['body' => 'Testo', 'attachments' => ['content/x/CTA.mp4']]);
+
+    Http::fake([
+        'api.linkedin.com/rest/videos?action=initializeUpload' => Http::response(['value' => ['video' => 'urn:li:video:V1', 'uploadInstructions' => [['uploadUrl' => 'https://upload.test/1', 'firstByte' => 0, 'lastByte' => 4]]]]),
+        'upload.test/*' => Http::response('', 200, ['ETag' => 'e1']),
+        'api.linkedin.com/rest/videos?action=finalizeUpload' => Http::response('', 200),
+        'api.linkedin.com/rest/videos/*' => Http::response(['status' => 'PROCESSING_FAILED']),
+    ]);
+
+    expect(fn () => app(LinkedIn::class)->publish($p))->toThrow(RuntimeException::class, 'elaborare il video');
+    Http::assertNotSent(fn ($r) => str_ends_with($r->url(), '/rest/posts'));
+    expect($p->fresh()->status)->toBe(PostStatus::Idea);
+});
+
+it('«Pubblica ora» con un video passa dalla coda e dice cosa esce', function () {
+    Queue::fake();
+    ContentAccount::create(['provider' => 'linkedin', 'external_id' => 'abc', 'access_token' => 't', 'expires_at' => now()->addMonth()]);
+    Storage::disk('local')->put('content/x/CTA.mp4', 'video');
+    $p = contentPost(['status' => PostStatus::Review, 'body' => 'Testo', 'attachments' => ['content/x/CTA.mp4']]);
+
+    Livewire::test(EditContentPost::class, ['record' => $p->getRouteKey()])
+        ->assertActionVisible('pubblicaLinkedIn')
+        ->callAction('pubblicaLinkedIn');
+
+    Queue::assertPushed(PublishToLinkedInJob::class, fn ($job) => $job->postId === $p->id);
+    expect($p->fresh()->status)->toBe(PostStatus::Review);
+});
+
+it('gli allegati salvati si vedono nel post, il video con il suo lettore', function () {
+    Storage::disk('local')->put('content/x/CTA.mp4', 'video');
+    $p = contentPost(['body' => 'Testo', 'attachments' => ['content/x/CTA.mp4', 'content/x/perso.png']]);
+
+    Livewire::test(EditContentPost::class, ['record' => $p->getRouteKey()])
+        ->assertSeeHtml('<video controls')
+        ->assertSee('CTA.mp4')
+        ->assertSee('perso.png: file non trovato sul disco.');
 });
 
 it('importa le statistiche da CSV abbinandole al link', function () {

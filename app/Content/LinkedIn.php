@@ -8,6 +8,7 @@ use App\Models\ContentPostChannel;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
 use RuntimeException;
 
 /**
@@ -21,6 +22,9 @@ use RuntimeException;
 class LinkedIn
 {
     public const SCOPES = 'openid profile w_member_social';
+
+    /** Cinque secondi per giro: tre minuti di attesa per l'elaborazione del video. */
+    private const VIDEO_POLLS = 36;
 
     public static function configured(): bool
     {
@@ -114,8 +118,12 @@ class LinkedIn
             'isReshareDisabledByAuthor' => false,
         ];
 
-        if (($immagine = $this->firstImage($post)) !== null) {
-            $corpo['content'] = ['media' => ['id' => $this->uploadImage($account, $autore, $immagine), 'altText' => $post->title]];
+        $media = static::media($post);
+
+        if ($media !== null && static::isVideo($media)) {
+            $corpo['content'] = ['media' => ['id' => $this->uploadVideo($account, $autore, $media), 'title' => $post->title]];
+        } elseif ($media !== null) {
+            $corpo['content'] = ['media' => ['id' => $this->uploadImage($account, $autore, $media), 'altText' => $post->title]];
         }
 
         $risposta = $this->api($account)->post('https://api.linkedin.com/rest/posts', $corpo);
@@ -151,15 +159,95 @@ class LinkedIn
         return preg_replace('/([\\\\|{}@\[\]()<>#*_~])/u', '\\\\$1', $testo) ?? $testo;
     }
 
-    private function firstImage(ContentPost $post): ?string
+    /**
+     * Il primo allegato che LinkedIn sa mostrare. Un post ne porta uno solo:
+     * gli altri restano nel pannello.
+     */
+    public static function media(ContentPost $post): ?string
     {
         foreach ($post->attachments ?? [] as $path) {
-            if (preg_match('/\.(png|jpe?g|gif)$/i', $path) && Storage::disk(config('content.disk'))->exists($path)) {
+            if (preg_match('/\.(png|jpe?g|gif|mp4|mov)$/i', $path) && Storage::disk(config('content.disk'))->exists($path)) {
                 return $path;
             }
         }
 
         return null;
+    }
+
+    public static function isVideo(string $path): bool
+    {
+        return (bool) preg_match('/\.(mp4|mov)$/i', $path);
+    }
+
+    /**
+     * Caricamento a pezzi dell'API Videos: inizializza, manda ogni parte
+     * all'indirizzo che LinkedIn indica, chiude con gli ETag delle parti e
+     * aspetta che il video sia elaborato. Un post creato su un video ancora in
+     * elaborazione può essere rifiutato, e un post rifiutato non si riprova da
+     * solo: meglio aspettare qui.
+     */
+    private function uploadVideo(ContentAccount $account, string $autore, string $path): string
+    {
+        $contenuto = Storage::disk(config('content.disk'))->get($path);
+
+        $init = $this->api($account)->post('https://api.linkedin.com/rest/videos?action=initializeUpload', [
+            'initializeUploadRequest' => [
+                'owner' => $autore,
+                'fileSizeBytes' => strlen($contenuto),
+                'uploadCaptions' => false,
+                'uploadThumbnail' => false,
+            ],
+        ]);
+
+        if (! $init->successful()) {
+            throw new RuntimeException('Caricamento del video rifiutato da LinkedIn ('.$init->status().'): '.mb_substr((string) $init->json('message', $init->body()), 0, 200));
+        }
+
+        $video = (string) $init->json('value.video');
+        $parti = [];
+
+        foreach ($init->json('value.uploadInstructions', []) as $istruzione) {
+            $inizio = (int) $istruzione['firstByte'];
+            $pezzo = substr($contenuto, $inizio, (int) $istruzione['lastByte'] - $inizio + 1);
+
+            $put = Http::withToken($account->access_token)->timeout(120)
+                ->withBody($pezzo, 'application/octet-stream')
+                ->put((string) $istruzione['uploadUrl']);
+
+            if (! $put->successful()) {
+                throw new RuntimeException('Caricamento del video non riuscito ('.$put->status().').');
+            }
+
+            $parti[] = trim((string) $put->header('ETag'), '"');
+        }
+
+        $fine = $this->api($account)->post('https://api.linkedin.com/rest/videos?action=finalizeUpload', [
+            'finalizeUploadRequest' => [
+                'video' => $video,
+                'uploadToken' => (string) $init->json('value.uploadToken', ''),
+                'uploadedPartIds' => $parti,
+            ],
+        ]);
+
+        if (! $fine->successful()) {
+            throw new RuntimeException('LinkedIn non ha accettato il video caricato ('.$fine->status().').');
+        }
+
+        for ($giro = 0; $giro < self::VIDEO_POLLS; $giro++) {
+            $stato = (string) $this->api($account)->get('https://api.linkedin.com/rest/videos/'.rawurlencode($video))->json('status');
+
+            if ($stato === 'AVAILABLE') {
+                return $video;
+            }
+
+            if ($stato === 'PROCESSING_FAILED') {
+                throw new RuntimeException('LinkedIn non è riuscito a elaborare il video: il post non è stato pubblicato.');
+            }
+
+            Sleep::for(5)->seconds();
+        }
+
+        throw new RuntimeException('Il video è ancora in elaborazione su LinkedIn dopo tre minuti: il post non è stato pubblicato.');
     }
 
     private function uploadImage(ContentAccount $account, string $autore, string $path): string

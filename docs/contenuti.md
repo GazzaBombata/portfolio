@@ -75,6 +75,21 @@ Il token dura 60 giorni. Alla scadenza la pagina del profilo lo segnala e la
 pubblicazione si ferma con un errore leggibile sul canale: si ricollega con
 lo stesso pulsante.
 
+Un post porta su LinkedIn un allegato solo: il primo che sia un'immagine
+(png, jpg, gif) o un video (mp4, mov). Gli altri restano nel pannello, e la
+finestra di conferma di «Pubblica ora» dice quale esce. Il video si carica a
+pezzi con l'API Videos e il post si crea solo quando LinkedIn lo dichiara
+elaborato (`AVAILABLE`), con un'attesa massima di tre minuti. Per questo
+«Pubblica ora» con un video passa dalla coda (`PublishToLinkedInJob`): una
+richiesta del pannello non resta aperta così a lungo. Il caricamento del
+video dal 10/12/2026 è stato provato solo contro risposte simulate: alla
+prima pubblicazione vera conviene guardare il post uscito.
+
+Gli allegati salvati si vedono nella scheda «Fonti e allegati» come lettore
+video, immagine o link firmato. Il campo di caricamento non li scarica più
+dal browser (`fetchFileInformation(false)`): il bucket non ha una regola CORS
+per il sito, e senza quella i file comparivano vuoti.
+
 Le statistiche dei post personali non sono fra i permessi a configurazione
 libera di LinkedIn. Si importano dalla tabella «Tutti i post» →
 «Importa statistiche», caricando l'export XLSX di LinkedIn così com'è

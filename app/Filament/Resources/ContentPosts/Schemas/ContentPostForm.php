@@ -23,10 +23,53 @@ use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
+use Throwable;
 
 class ContentPostForm
 {
+    /**
+     * Gli allegati salvati, guardabili. Un link firmato dentro <video> o <img>
+     * non passa dal CORS e il video si scarica solo per la parte che si guarda.
+     */
+    private static function attachmentPreview(?ContentPost $post): HtmlString
+    {
+        $allegati = $post?->attachments ?? [];
+
+        if ($allegati === []) {
+            return new HtmlString('');
+        }
+
+        $disco = Storage::disk(config('content.disk'));
+        $righe = '';
+
+        foreach ($allegati as $path) {
+            if (! $disco->exists($path)) {
+                $righe .= '<li>'.e(basename($path)).': file non trovato sul disco.</li>';
+
+                continue;
+            }
+
+            try {
+                $url = $disco->temporaryUrl($path, now()->addHour());
+            } catch (Throwable) {
+                $url = $disco->url($path);
+            }
+
+            $nome = e(basename($path));
+            $link = '<a href="'.e($url).'" target="_blank" rel="noopener" style="text-decoration:underline">'.$nome.'</a>';
+
+            $righe .= match (true) {
+                (bool) preg_match('/\.(mp4|mov|webm)$/i', $path) => '<li>'.$link.'<video controls preload="metadata" src="'.e($url).'" style="display:block;max-width:100%;max-height:24rem;margin-top:.5rem;border-radius:.5rem"></video></li>',
+                (bool) preg_match('/\.(png|jpe?g|gif|webp)$/i', $path) => '<li>'.$link.'<img src="'.e($url).'" alt="'.$nome.'" style="display:block;max-width:100%;max-height:16rem;margin-top:.5rem;border-radius:.5rem"></li>',
+                default => '<li>'.$link.'</li>',
+            };
+        }
+
+        return new HtmlString('<div style="font-size:.875rem"><p style="font-weight:500;margin-bottom:.5rem">Allegati salvati</p><ul style="display:grid;gap:1rem">'.$righe.'</ul></div>');
+    }
+
     private static function checks(string $testo, ?ContentPost $post): HtmlString
     {
         if (trim($testo) === '') {
@@ -87,8 +130,13 @@ class ContentPostForm
                 ]),
 
                 Tab::make('Fonti e allegati')->schema([
+                    Html::make(fn (?ContentPost $record): HtmlString => self::attachmentPreview($record)),
+                    // Senza fetchFileInformation(false) il campo scarica dal browser ogni
+                    // allegato già salvato, e il bucket privato non risponde al sito con il
+                    // CORS: i video comparivano vuoti, e scaricarli tutti costerebbe decine di MB.
                     FileUpload::make('attachments')->label('Allegati')->multiple()->disk(config('content.disk'))
-                        ->directory('content/uploads')->visibility('private')->downloadable()->reorderable(),
+                        ->directory('content/uploads')->visibility('private')->downloadable()->reorderable()
+                        ->fetchFileInformation(false),
                     Repeater::make('sources')->label('Fonti')->relationship()->addActionLabel('Aggiungi fonte')
                         ->schema([
                             Grid::make(2)->schema([
