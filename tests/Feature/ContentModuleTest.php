@@ -441,6 +441,14 @@ it('il controllo delle bozze conta quello che stile-testi vieta', function () {
         ->toContain('hashtag')->toContain('link')->toContain('parole');
 });
 
+it('il controllo segnala un testo spezzato in frasi da poche parole', function () {
+    $spezzato = "Prima ho guardato i controlli.\nVerificare le schede.\nControllare i lotti.\nSeguire le spedizioni.\n\nSono attività ripetitive.\nLe può fare l'AI.\n\nPer ora non sostituisce nessuno.\nDà più margine al team.\nEvita altre assunzioni.";
+    $raccontato = str_repeat('Prima di proporre qualcosa ho guardato quali erano i controlli che facevano ogni giorno, perché volevo capire quanto tempo ci passavano davvero. ', 8);
+
+    expect(collect(PostCheck::run($spezzato))->pluck('message')->implode(' '))->toContain('in media')
+        ->and(collect(PostCheck::run($raccontato))->pluck('message')->implode(' '))->not->toContain('in media');
+});
+
 it('salva_bozza restituisce il controllo del testo all\'assistente', function () {
     $p = contentPost();
 

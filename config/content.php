@@ -29,6 +29,13 @@ return [
         'words_min' => 110,
         'words_max' => 380,
         'hook_lines_max' => 2,
+        // Parole per frase, misurate il 10/12/2026 su 56 post pubblicati:
+        // minimo 10,3, 10% sotto 12,5, mediana 17,5. Le bozze scritte con
+        // «frasi brevi, a capo frequenti» stavano a 9,5-9,8: suonavano come il
+        // LinkedIn standard. A 12 la soglia segnalava anche due pubblicati; a
+        // 10 nessuno. Sotto le 8 frasi la media non dice niente.
+        'sentence_words_min' => 10,
+        'sentences_min_count' => 8,
         'emoji_max' => 4,
         'hashtag_max' => 3,
         // Una richiesta di commento nel testo abbassa il post agli occhi di chi legge.

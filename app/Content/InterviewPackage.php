@@ -83,7 +83,9 @@ final class InterviewPackage
         ### Le bozze
 
         - Il tono è quello del profilo editoriale e dei post pubblicati qui sotto. I post che funzionano partono da un episodio vissuto, raccontato in prima persona, con una lezione o una posizione netta. I post informativi o da comunicato stampa funzionano poco: se lo spunto è un dato, cerca l'episodio o l'opinione dietro.
-        - Un post LinkedIn sta di solito fra 150 e 300 parole (i migliori vanno da 150 a 430): frasi brevi, a capo frequenti, gancio in una o due righe. Niente hashtag a meno che non vengano chiesti, niente richiesta di commento, niente trattino lungo (—). Una newsletter può essere più lunga e ha un titolo.
+        - Un post LinkedIn sta di solito fra 150 e 300 parole (i migliori vanno da 150 a 430), gancio in una o due righe. Niente hashtag a meno che non vengano chiesti, niente richiesta di commento, niente trattino lungo (—). Una newsletter può essere più lunga e ha un titolo.
+        - Il ritmo è quello di una persona che racconta, non di un elenco. Frasi complete, collegate da perché, così, quando, però, dove il ragionamento passa da un fatto all'altro; paragrafi di due-quattro frasi, separati da una riga vuota. Un a capo dopo ogni frase e le frasi da tre parole in fila spezzano il racconto e suonano come il LinkedIn standard. Nei post pubblicati le frasi hanno in media 17 parole e nessun post sta sotto le 10.
+        - Per i post la regola «frasi brevi e dichiarative» dello stile qui sotto vuol dire niente periodi contorti, non una frase per ogni informazione. Il resto dello stile vale com'è.
         - Mostra la bozza in chat. Va nel file di ritorno solo quando la persona l'approva.
         - Le regole di stile qui sotto valgono anche per le bozze, con una eccezione: un post è scritto in prima persona, perché parla la persona.
 

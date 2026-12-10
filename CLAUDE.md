@@ -479,6 +479,13 @@ strani.
   l'idea (80-150 parole) avrebbero segnalato quasi tutti i post che hanno
   funzionato, che stanno fra 150 e 430. Errore solo per le regole che non si
   rompono (trattino lungo, richiesta di commento); il resto è un avviso.
+- **Nei post la regola «frasi brevi» di stile-testi non vale alla lettera.**
+  Sommata al «frasi brevi, a capo frequenti» del prompt produceva bozze da
+  9,5 parole a frase, un a capo dopo ogni frase: Giorgio le ha trovate
+  frammentate, da LinkedIn standard (10/12/2026). Sui 56 post pubblicati la
+  mediana è 17,5 e il minimo 10,3. Il prompt ora chiede frasi collegate e
+  paragrafi di due-quattro frasi, e `PostCheck` avvisa sotto le 10 parole di
+  media. Per i testi del pannello e per le email la regola resta com'è.
 
 ## Comandi
 

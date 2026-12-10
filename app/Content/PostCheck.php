@@ -7,7 +7,7 @@ use App\Models\ContentPost;
 /**
  * I controlli meccanici su una bozza, prima che la legga una persona.
  *
- * Non giudicano se un post è buono: contano. Lunghezza, gancio, richieste di
+ * Non giudicano se un post è buono: contano. Lunghezza, ritmo, gancio, richieste di
  * commento, parole e trattini che stile-testi.md vieta, emoji, hashtag, link,
  * numeri senza fonte. Un controllo che si conta non si discute, e libera la
  * rilettura per quello che una macchina non vede.
@@ -35,6 +35,14 @@ class PostCheck
         $parole = self::words($testo);
         if ($parole < $cfg['words_min'] || $parole > $cfg['words_max']) {
             $add('warning', "{$parole} parole: i post pubblicati finora stanno di solito fra {$cfg['words_min']} e {$cfg['words_max']}.");
+        }
+
+        $frasi = self::sentenceLengths($testo);
+        if (count($frasi) >= $cfg['sentences_min_count']) {
+            $media = array_sum($frasi) / count($frasi);
+            if ($media < $cfg['sentence_words_min']) {
+                $add('warning', 'Le frasi hanno in media '.number_format($media, 1, ',', '').' parole: nei post pubblicati la mediana è 17 e nessuno scende sotto '.$cfg['sentence_words_min'].'. Il testo suona spezzato: unire le frasi che fanno parte dello stesso ragionamento.');
+            }
         }
 
         $gancio = preg_split('/\R/', (string) (preg_split('/\R\s*\R/', $testo)[0] ?? ''));
@@ -98,6 +106,21 @@ class PostCheck
         return "Controllo del testo:\n".collect($esiti)
             ->map(fn (array $e): string => '- '.($e['level'] === 'error' ? 'DA CORREGGERE' : 'da guardare').': '.$e['message'])
             ->implode("\n");
+    }
+
+    /**
+     * Le parole di ogni frase. Anche un a capo chiude una frase: una riga
+     * senza punto, come la voce di un elenco, si legge da sola. I link non
+     * contano, perché sono una parola lunga che nessuno legge.
+     *
+     * @return array<int, int>
+     */
+    public static function sentenceLengths(string $testo): array
+    {
+        $testo = preg_replace('#https?://\S+|www\.\S+#i', '', $testo) ?? $testo;
+        $frasi = preg_split('/(?<=[.!?])\s+|\R+/u', $testo, -1, PREG_SPLIT_NO_EMPTY);
+
+        return array_values(array_filter(array_map(self::words(...), $frasi)));
     }
 
     public static function words(string $testo): int
