@@ -3,12 +3,15 @@
 use App\Assistant\Tools\Content\CreateIdeaTool;
 use App\Assistant\Tools\Content\FinishInterviewTool;
 use App\Assistant\Tools\Content\SaveDraftTool;
+use App\Assistant\Tools\Content\SaveTagTool;
 use App\Assistant\Tools\Content\StartInterviewTool;
+use App\Assistant\Tools\Content\TagDirectoryTool;
 use App\Assistant\Tools\Content\UpdatePostTool;
 use App\Assistant\Topic;
 use App\Content\Channel;
 use App\Content\ContentPrompt;
 use App\Content\LinkedIn;
+use App\Content\Mentions;
 use App\Content\MetricsImport;
 use App\Content\NotionExport;
 use App\Content\PersonalTicketing;
@@ -21,6 +24,7 @@ use App\Filament\Pages\ContentInterviews;
 use App\Filament\Pages\ContentProfilePage;
 use App\Filament\Resources\ContentPosts\Pages\EditContentPost;
 use App\Filament\Resources\ContentPosts\Pages\ListContentPosts;
+use App\Filament\Resources\ContentTags\Pages\ManageContentTags;
 use App\Filament\Resources\PressArticles\Pages\ManagePressArticles;
 use App\Jobs\FetchDigestJob;
 use App\Jobs\PublishToLinkedInJob;
@@ -31,6 +35,7 @@ use App\Models\ContentPost;
 use App\Models\ContentProfile;
 use App\Models\ContentProfileVersion;
 use App\Models\ContentSource;
+use App\Models\ContentTag;
 use App\Models\PressArticle;
 use App\Models\User;
 use App\Notifications\ContentCadenceReminder;
@@ -345,6 +350,77 @@ it('gli allegati salvati si vedono nel post, il video con il suo lettore', funct
         ->assertSeeHtml('<video controls')
         ->assertSee('CTA.mp4')
         ->assertSee('perso.png: file non trovato sul disco.');
+});
+
+it('alla pubblicazione le chiocciole in rubrica diventano tag veri', function () {
+    ContentAccount::create(['provider' => 'linkedin', 'external_id' => 'abc', 'access_token' => 't', 'expires_at' => now()->addMonth()]);
+    ContentTag::create(['handle' => 'Fedespedi', 'linkedin_name' => 'Fedespedi', 'urn' => 'urn:li:organization:123']);
+    ContentTag::create(['handle' => 'Stefano Brambilla', 'linkedin_name' => 'Stefano Brambilla', 'urn' => 'urn:li:person:ACoAAB']);
+    ContentTag::create(['handle' => 'Stefano', 'linkedin_name' => 'Stefano Rossi', 'urn' => 'urn:li:person:XYZ']);
+    $p = contentPost(['status' => PostStatus::Review, 'body' => 'Con @fedespedi e @Stefano Brambilla, segretario (scrivimi a giorgio@esempio.it).']);
+
+    Http::fake(['api.linkedin.com/rest/posts' => Http::response('', 201, ['x-restli-id' => 'urn:li:share:5'])]);
+
+    app(LinkedIn::class)->publish($p);
+
+    Http::assertSent(fn ($r) => $r['commentary'] === 'Con @[Fedespedi](urn:li:organization:123) e @[Stefano Brambilla](urn:li:person:ACoAAB), segretario \(scrivimi a giorgio\@esempio.it\).');
+});
+
+it('un tag senza voce in rubrica ferma la pubblicazione prima di caricare il video', function () {
+    ContentAccount::create(['provider' => 'linkedin', 'external_id' => 'abc', 'access_token' => 't', 'expires_at' => now()->addMonth()]);
+    Storage::disk('local')->put('content/x/CTA.mp4', 'video');
+    ContentTag::create(['handle' => 'Fedespedi', 'linkedin_name' => 'Fedespedi', 'urn' => 'urn:li:organization:123']);
+    $p = contentPost(['body' => 'Ne abbiamo parlato fra @Fedespedi e @Assiterminal con @Marco Costantini, commissione Digital.', 'attachments' => ['content/x/CTA.mp4']]);
+    Http::fake();
+
+    expect(fn () => app(LinkedIn::class)->publish($p))->toThrow(RuntimeException::class, '@Assiterminal, @Marco Costantini');
+    Http::assertNothingSent();
+    expect($p->fresh()->channel(Channel::LinkedInPost)->last_error)->toContain('Rubrica dei tag')
+        ->and(collect(PostCheck::run($p->body))->pluck('message')->implode(' '))->toContain('@Assiterminal');
+});
+
+it('l\'identificativo copiato da LinkedIn si riconduce al formato dell\'API', function (string $copiato, ?string $atteso) {
+    expect(ContentTag::normalizeUrn($copiato))->toBe($atteso);
+})->with([
+    ['urn:li:fsd_profile:ACoAAB-x_1', 'urn:li:person:ACoAAB-x_1'],
+    ['urn:li:person:abc123', 'urn:li:person:abc123'],
+    ['urn:li:fsd_company:2414183', 'urn:li:organization:2414183'],
+    [' 2414183 ', 'urn:li:organization:2414183'],
+    ['https://www.linkedin.com/in/qualcuno', null],
+]);
+
+it('l\'assistente legge e scrive la rubrica dei tag, e dice cosa manca in un post', function () {
+    $p = contentPost(['body' => 'Con @Fedespedi e @Assiterminal.']);
+
+    $salva = app(SaveTagTool::class);
+    expect($salva->run(['nel_testo' => '@Fedespedi', 'identificativo' => 'https://linkedin.com/company/fedespedi'])->isError)->toBeTrue()
+        ->and($salva->run(['nel_testo' => '@Fedespedi', 'identificativo' => 'urn:li:fsd_company:123'])->content)->toContain('Aggiunta')
+        ->and($salva->run(['nel_testo' => 'fedespedi', 'identificativo' => '456', 'note' => 'Federazione'])->content)->toContain('Aggiornata');
+
+    expect(ContentTag::query()->count())->toBe(1)
+        ->and(ContentTag::query()->first()->urn)->toBe('urn:li:organization:456');
+
+    $elenco = app(TagDirectoryTool::class)->run(['post_id' => $p->id])->content;
+    expect($elenco)->toContain('@Fedespedi → Fedespedi (urn:li:organization:456)')->toContain('mancano @Assiterminal');
+});
+
+it('la rubrica dei tag di una persona non vale per l\'altra', function () {
+    ContentTag::create(['handle' => 'Fedespedi', 'linkedin_name' => 'Fedespedi', 'urn' => 'urn:li:organization:123']);
+    $this->actingAs(User::factory()->create());
+
+    expect(Mentions::render('@Fedespedi')['missing'])->toBe(['@Fedespedi']);
+});
+
+it('la rubrica dei tag si gestisce dal pannello', function () {
+    Livewire::test(ManageContentTags::class)
+        ->callAction('create', ['handle' => '@Assiterminal', 'linkedin_name' => 'Assiterminal', 'urn' => 'urn:li:fsd_company:77'])
+        ->assertHasNoActionErrors();
+
+    expect(ContentTag::query()->first())->handle->toBe('Assiterminal')->urn->toBe('urn:li:organization:77');
+
+    Livewire::test(ManageContentTags::class)
+        ->callAction('create', ['handle' => 'Altro', 'linkedin_name' => 'Altro', 'urn' => 'non so'])
+        ->assertHasActionErrors(['urn']);
 });
 
 it('importa le statistiche da CSV abbinandole al link', function () {

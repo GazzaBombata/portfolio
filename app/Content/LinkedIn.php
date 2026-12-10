@@ -103,11 +103,22 @@ class LinkedIn
             throw new RuntimeException('Il post non ha testo.');
         }
 
+        // Prima di caricare qualunque cosa: un tag senza voce in rubrica ferma
+        // tutto, e un video già caricato per un post che non esce è lavoro perso.
+        $tag = Mentions::render($testo);
+
+        if ($tag['missing'] !== []) {
+            $errore = 'Tag senza voce nella rubrica: '.implode(', ', $tag['missing']).'. Su LinkedIn uscirebbero come testo semplice: aggiungili dalla Rubrica dei tag o togli la chiocciola.';
+            $canale->update(['last_error' => $errore]);
+
+            throw new RuntimeException($errore);
+        }
+
         $autore = 'urn:li:person:'.$account->external_id;
 
         $corpo = [
             'author' => $autore,
-            'commentary' => static::escape($testo),
+            'commentary' => $tag['text'],
             'visibility' => 'PUBLIC',
             'distribution' => [
                 'feedDistribution' => 'MAIN_FEED',

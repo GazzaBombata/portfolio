@@ -4,6 +4,7 @@ namespace App\Filament\Resources\ContentPosts\Pages;
 
 use App\Content\Channel;
 use App\Content\LinkedIn;
+use App\Content\Mentions;
 use App\Content\PostStatus;
 use App\Filament\Resources\ContentPosts\ContentPostResource;
 use App\Jobs\PublishToLinkedInJob;
@@ -90,6 +91,15 @@ class EditContentPost extends EditRecord
     private static function publishDescription(ContentPost $record): string
     {
         $testo = 'Il post esce subito sul profilo LinkedIn collegato. Una pubblicazione non si annulla da qui.';
+        $tag = Mentions::render($record->bodyFor(Channel::LinkedInPost));
+
+        if ($tag['missing'] !== []) {
+            return 'Non si può pubblicare: '.implode(', ', $tag['missing']).' non '.(count($tag['missing']) === 1 ? 'ha' : 'hanno').' una voce nella Rubrica dei tag e su LinkedIn uscirebbe come testo semplice.';
+        }
+
+        if ($tag['resolved'] !== []) {
+            $testo .= ' Diventano tag: @'.implode(', @', $tag['resolved']).'.';
+        }
         $media = LinkedIn::media($record);
         $allegati = count($record->attachments ?? []);
 

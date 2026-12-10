@@ -85,6 +85,21 @@ richiesta del pannello non resta aperta così a lungo. Il caricamento del
 video dal 10/12/2026 è stato provato solo contro risposte simulate: alla
 prima pubblicazione vera conviene guardare il post uscito.
 
+I tag si scrivono nel testo con la chiocciola (@Fedespedi, @Stefano
+Brambilla) e si risolvono con la «Rubrica dei tag» del pannello, che
+l'assistente legge e scrive con `rubrica_tag` e `salva_tag`. Ogni voce ha il
+testo dopo la chiocciola, il nome esatto su LinkedIn e l'identificativo:
+
+- persona: aprire il profilo, sorgente della pagina, cercare `fsd_profile:` e
+  incollare l'urn intero (`urn:li:fsd_profile:ACoAA…`);
+- azienda: il numero nell'indirizzo della pagina di amministrazione, oppure
+  `fsd_company:` nel sorgente.
+
+Il sito li riconduce a `urn:li:person:…` e `urn:li:organization:…`. Per le
+aziende il nome deve essere quello intero, altrimenti LinkedIn non crea il
+tag. Una chiocciola senza voce blocca la pubblicazione e lo dice; gli
+indirizzi email non contano.
+
 Gli allegati salvati si vedono nella scheda «Fonti e allegati» come lettore
 video, immagine o link firmato. Il campo di caricamento non li scarica più
 dal browser (`fetchFileInformation(false)`): il bucket non ha una regola CORS

@@ -10,8 +10,10 @@ use App\Assistant\Tools\Content\FinishInterviewTool;
 use App\Assistant\Tools\Content\ReadPostTool;
 use App\Assistant\Tools\Content\ReferencePostsTool;
 use App\Assistant\Tools\Content\SaveDraftTool;
+use App\Assistant\Tools\Content\SaveTagTool;
 use App\Assistant\Tools\Content\SearchPostsTool;
 use App\Assistant\Tools\Content\StartInterviewTool;
+use App\Assistant\Tools\Content\TagDirectoryTool;
 use App\Assistant\Tools\Content\UpdatePostTool;
 use App\Assistant\Tools\CreateCategoryTool;
 use App\Assistant\Tools\EnergyBalanceTool;
@@ -89,6 +91,8 @@ enum Topic: string
                 new ReadPostTool,
                 new ReferencePostsTool,
                 new UpdatePostTool,
+                new TagDirectoryTool,
+                new SaveTagTool,
                 new FinishInterviewTool,
             ],
         };

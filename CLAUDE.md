@@ -159,7 +159,7 @@ strani.
   strumenti (2.438 token) più il prompt, non la conversazione — che era già
   tagliata a dodici messaggi. Un consulente che non può toccare i pasti non ha
   motivo di portarsi dietro come si registrano. Chat spese: 4 strumenti. Chat
-  salute: 14. Dal 29/11/2026 c'è una terza conversazione, contenuti, con 8
+  salute: 14. Dal 29/11/2026 c'è una terza conversazione, contenuti, con 10
   strumenti e il profilo editoriale nel blocco variabile.
 - **Il prompt di sistema è spezzato in due blocchi**: uno statico (istruzioni e
   regole del dominio) marcato `cacheControl`, uno variabile (la data di oggi,
@@ -479,6 +479,18 @@ strani.
   l'idea (80-150 parole) avrebbero segnalato quasi tutti i post che hanno
   funzionato, che stanno fra 150 e 430. Errore solo per le regole che non si
   rompono (trattino lungo, richiesta di commento); il resto è un avviso.
+- **I tag di LinkedIn passano da una rubrica** (`content_tags`,
+  `App\Content\Mentions`, dal 10/12/2026). Nel testo si scrive @Fedespedi e
+  alla pubblicazione diventa `@[Fedespedi](urn:li:organization:…)`, l'unico
+  formato in cui LinkedIn crea un tag. Prima la @ usciva come testo semplice
+  senza che niente lo dicesse. L'identificativo di un'altra persona non si
+  può cercare con i permessi dell'app (la People Typeahead è concessa a pochi
+  e trova solo chi segue una pagina aziendale): si copia a mano dal sorgente
+  del profilo (`fsd_profile`) una volta sola. **Che LinkedIn accetti
+  l'identificativo `fsd_profile` come `urn:li:person` non è documentato**: va
+  verificato sul primo post vero. Un @ senza voce in rubrica ferma la
+  pubblicazione prima di caricare qualunque cosa, perché un tag finto lo nota
+  prima chi legge che chi ha pubblicato.
 - **Nei post la regola «frasi brevi» di stile-testi non vale alla lettera.**
   Sommata al «frasi brevi, a capo frequenti» del prompt produceva bozze da
   9,5 parole a frase, un a capo dopo ogni frase: Giorgio le ha trovate

@@ -80,6 +80,11 @@ class PostCheck
             $add('warning', "{$hashtag} hashtag, oltre il massimo di {$cfg['hashtag_max']}.");
         }
 
+        $tag = Mentions::render($testo);
+        if ($tag['missing'] !== []) {
+            $add('warning', 'Tag senza voce nella rubrica: '.implode(', ', $tag['missing']).'. Finché mancano, la pubblicazione su LinkedIn si ferma.');
+        }
+
         if (preg_match('#https?://|www\.#i', $testo)) {
             $add('warning', 'Il testo contiene un link. LinkedIn tende a mostrare meno i post con link esterni: valutare se spostarlo nel primo commento.');
         }
