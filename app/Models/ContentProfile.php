@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToUser;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 class ContentProfile extends Model
 {
@@ -18,7 +19,7 @@ class ContentProfile extends Model
         'public_archive', 'archive_featured', 'weekly_target',
     ];
 
-    protected $hidden = ['personal_ticketing_token'];
+    protected $hidden = ['personal_ticketing_token', 'mcp_token_hash'];
 
     /*
      * Gli stessi default della migrazione. Senza, un profilo appena creato da
@@ -39,6 +40,7 @@ class ContentProfile extends Model
             'public_archive' => 'boolean',
             'archive_featured' => 'integer',
             'weekly_target' => 'integer',
+            'mcp_token_created_at' => 'datetime',
         ];
     }
 
@@ -50,6 +52,29 @@ class ContentProfile extends Model
     public static function archiveOwner(): ?User
     {
         return static::acrossAllUsers()->where('public_archive', true)->first()?->user;
+    }
+
+    /**
+     * A new token for the MCP server. The old one stops working; the new one
+     * is returned once, to be shown once.
+     */
+    public function issueMcpToken(): string
+    {
+        $token = 'pf_'.Str::random(48);
+
+        $this->forceFill(['mcp_token_hash' => self::hashMcpToken($token), 'mcp_token_created_at' => now()])->save();
+
+        return $token;
+    }
+
+    public function revokeMcpToken(): void
+    {
+        $this->forceFill(['mcp_token_hash' => null, 'mcp_token_created_at' => null])->save();
+    }
+
+    public static function hashMcpToken(string $token): string
+    {
+        return hash('sha256', $token);
     }
 
     public function personalTicketingReady(): bool

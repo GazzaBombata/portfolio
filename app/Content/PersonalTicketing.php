@@ -3,6 +3,7 @@
 namespace App\Content;
 
 use App\Models\ContentProfile;
+use App\Models\ContentSource;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
@@ -37,10 +38,14 @@ class PersonalTicketing
      * Insieme ai pilastri vanno il profilo editoriale e i titoli dei post
      * recenti, così Personal Ticketing non ripropone argomenti già scritti.
      *
+     * Le fonti già diventate card (`session:686`, `ticket:12592`) vanno
+     * escluse: dalla stessa riunione non serve un secondo spunto.
+     *
      * @param  array<int, string>  $pillars
      * @param  array<int, string>  $recentPosts
+     * @param  array<int, string>  $exclude
      */
-    public function request(CarbonInterface $since, array $pillars, ?string $profile = null, array $recentPosts = []): int
+    public function request(CarbonInterface $since, array $pillars, ?string $profile = null, array $recentPosts = [], array $exclude = []): int
     {
         if (! static::configured()) {
             throw new RuntimeException('Personal Ticketing non è configurato: indirizzo e token si impostano nel Profilo editoriale.');
@@ -51,6 +56,7 @@ class PersonalTicketing
             'pillars' => array_values($pillars),
             'profile' => filled($profile) ? mb_substr(trim((string) $profile), 0, 20000) : null,
             'recent_posts' => $recentPosts !== [] ? array_values($recentPosts) : null,
+            'exclude' => $exclude !== [] ? array_values($exclude) : null,
         ], fn ($v): bool => $v !== null));
 
         $this->ensureOk($risposta->status(), 'la richiesta del digest');
@@ -85,6 +91,26 @@ class PersonalTicketing
             )),
             'until' => $digest['until'] ?? null,
         ];
+    }
+
+    /**
+     * The meetings and tickets that already became a card, made by the
+     * nightly round through the MCP server or by hand from a digest idea.
+     * A discarded card frees its source.
+     *
+     * @return array<int, string>
+     */
+    public static function usedSources(): array
+    {
+        return ContentSource::query()
+            ->where('kind', 'personal_ticketing')
+            ->whereNotNull('reference')
+            ->whereHas('post', fn ($q) => $q->where('status', '!=', PostStatus::Discarded->value))
+            ->where('created_at', '>=', now()->subDays(180))
+            ->distinct()
+            ->limit(500)
+            ->pluck('reference')
+            ->all();
     }
 
     private function client(): PendingRequest

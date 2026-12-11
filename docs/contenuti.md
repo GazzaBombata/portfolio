@@ -142,6 +142,39 @@ segnati.
 Se Personal Ticketing non risponde, l'intervista va avanti senza spunti e lo
 dice in una riga.
 
+Dall'11/12/2026 la richiesta porta anche `exclude`: le riunioni e i ticket già
+diventati una card (`session:686`, `ticket:12592`), letti dalle
+`content_sources` di tipo `personal_ticketing` con `reference`. Una card
+scartata libera la sua fonte. Personal Ticketing restituisce `source_ref` per
+ogni spunto, e `FetchDigestJob` lo salva in `reference`: quando lo spunto
+diventa una card, il digest successivo lo salta.
+
+### Server MCP
+
+Dall'11/12/2026 giorgiogiotto.it espone la board dei contenuti come server
+MCP, su `/mcp/portfolio` (`app/Mcp`, pacchetto `laravel/mcp`). Lo usa il giro
+notturno dell'assistente di Personal Ticketing: quando una riunione o un
+ticket può diventare un post, legge il profilo e i post e crea una card nella
+colonna Idea.
+
+- **Token.** Si crea dal «Profilo editoriale», riquadro «Collegamenti» →
+  «Server MCP». Si vede una volta sola, e del token si salva solo l'hash
+  (`content_profiles.mcp_token_hash`). Apre i contenuti di chi l'ha creato e
+  di nessun altro (`AuthenticateMcpToken`). Niente Sanctum: un token per
+  persona non ne ha bisogno.
+- **Strumenti.** `read-profile`, `search-posts`, `read-post`,
+  `reference-posts` e `list-used-sources` sono di sola lettura
+  (`#[IsReadOnly]`): Personal Ticketing li usa senza chiedere proprio per
+  quell'annotazione. `create-idea-card` crea un `ContentPost` in stato Idea e
+  una `ContentSource` di tipo `personal_ticketing` con la fonte in
+  `reference`, e rifiuta una seconda card dalla stessa fonte finché la prima
+  non è scartata.
+- **Prova a mano.** `sail artisan mcp:inspector mcp/portfolio`, con
+  l'intestazione `Authorization: Bearer <token>`.
+
+Il contesto di una card creata di notte non è anonimo, come la scheda del
+digest: si rilegge prima di pubblicare.
+
 ### Scheduler
 
 I tre comandi pianificati richiedono il cron di Laravel. Su Forge: sito →
