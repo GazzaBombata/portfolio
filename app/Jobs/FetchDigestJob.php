@@ -88,6 +88,9 @@ class FetchDigestJob implements ShouldQueue
                     ContentSource::create([
                         'content_interview_id' => $intervista->id,
                         'kind' => 'personal_ticketing',
+                        // session:686 or ticket:12592: once the idea becomes a
+                        // card, the next digest leaves that source out.
+                        'reference' => is_string($item['source_ref'] ?? null) && preg_match('/^(session|ticket):\d+$/', $item['source_ref']) ? $item['source_ref'] : null,
                         'title' => mb_substr((string) $item['theme'], 0, 250),
                         'excerpt' => (string) ($item['angle'] ?? ''),
                         'payload' => [

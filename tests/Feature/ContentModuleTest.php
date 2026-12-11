@@ -188,6 +188,25 @@ it('l\'intervista chiede il digest a Personal Ticketing e lo salva come fonti', 
     expect(ContentPrompt::context())->not->toContain('Intervista in corso');
 });
 
+it('il digest salta le fonti già diventate card e ricorda la fonte dei nuovi spunti', function () {
+    Http::fake([
+        'pt.test/api/content-digests' => Http::response(['id' => 8, 'status' => 'pending'], 202),
+        'pt.test/api/content-digests/8' => Http::response(['id' => 8, 'status' => 'ready', 'until' => '2026-12-11', 'items' => [
+            ['theme' => 'Un tema nuovo', 'angle' => 'Angolo', 'dossier' => null, 'pillar' => null, 'source_kind' => 'meeting', 'source_ref' => 'session:700', 'event_date' => null],
+        ], 'error' => null]),
+    ]);
+
+    $card = contentPost(['title' => 'Card della notte', 'status' => PostStatus::Idea]);
+    ContentSource::create(['content_post_id' => $card->id, 'kind' => 'personal_ticketing', 'reference' => 'session:686']);
+    $scartata = contentPost(['title' => 'Scartata', 'status' => PostStatus::Discarded]);
+    ContentSource::create(['content_post_id' => $scartata->id, 'kind' => 'personal_ticketing', 'reference' => 'ticket:5']);
+
+    app(StartInterviewTool::class)->run([]);
+
+    Http::assertSent(fn ($r) => $r->url() === 'https://pt.test/api/content-digests' && $r['exclude'] === ['session:686']);
+    expect(ContentSource::query()->whereNull('content_post_id')->sole()->reference)->toBe('session:700');
+});
+
 it('l\'intervista prosegue anche se Personal Ticketing non risponde', function () {
     Http::fake(['pt.test/*' => Http::response([], 403)]);
 

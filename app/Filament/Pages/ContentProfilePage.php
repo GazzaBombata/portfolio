@@ -7,6 +7,7 @@ use App\Content\PersonalTicketing;
 use App\Models\ContentAccount;
 use App\Models\ContentProfile;
 use BackedEnum;
+use Carbon\CarbonInterface;
 use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -146,6 +147,26 @@ class ContentProfilePage extends Page
     {
         ContentProfile::current()->update(['personal_ticketing_token' => null]);
         Notification::make()->success()->title('Token di Personal Ticketing rimosso')->send();
+    }
+
+    /** The token just made: shown once, then gone with the next request. */
+    public ?string $newMcpToken = null;
+
+    public function mcpTokenCreatedAt(): ?CarbonInterface
+    {
+        return ContentProfile::current()->mcp_token_created_at;
+    }
+
+    public function issueMcpToken(): void
+    {
+        $this->newMcpToken = ContentProfile::current()->issueMcpToken();
+    }
+
+    public function revokeMcpToken(): void
+    {
+        ContentProfile::current()->revokeMcpToken();
+        $this->newMcpToken = null;
+        Notification::make()->success()->title('Token del server MCP revocato')->send();
     }
 
     public function disconnectLinkedIn(): void

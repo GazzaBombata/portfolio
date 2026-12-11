@@ -91,7 +91,7 @@ class StartInterviewTool implements ChangesSomething, Tool
             ->all();
 
         try {
-            $id = ($this->pt ?? app(PersonalTicketing::class))->request($since, $profilo->pillarList(), $profilo->body, $recenti);
+            $id = ($this->pt ?? app(PersonalTicketing::class))->request($since, $profilo->pillarList(), $profilo->body, $recenti, PersonalTicketing::usedSources());
         } catch (Throwable $e) {
             // L'intervista va avanti anche senza: gli spunti sono un aiuto, non la base.
             $intervista->update(['digest_status' => 'failed', 'digest_error' => mb_substr($e->getMessage(), 0, 250)]);
