@@ -62,6 +62,47 @@ Niente di aperto.
       normale, e il risparmio sta dentro il singolo turno) oppure che qualcosa
       nel blocco statico cambia fra una chiamata e l'altra (allora è un bug).
 
+## Collegamento con Personal Ticketing
+
+Deciso l'11/12/2026. Il giro notturno dell'assistente di Personal Ticketing,
+quando trova una riunione o un ticket che può diventare un post, deve creare
+qui una card in bozza. Il collegamento è un **server MCP** di Portfolio:
+Personal Ticketing si collega con un token, legge stile, post e bozze, e crea
+la card. Il piano di Personal Ticketing sta in
+`personal-ticketing/docs/prossimi-lavori.md`, § 15. Questo pezzo viene prima.
+
+- [ ] **Server MCP.** Pacchetto ufficiale `laravel/mcp`
+      (`composer require laravel/mcp`,
+      `php artisan vendor:publish --tag=ai-routes`), un `PortfolioServer` e la
+      rotta `Mcp::web('/mcp/portfolio', ...)` in `routes/ai.php`.
+- [ ] **Token.** Oggi qui non c'è Sanctum né un'API: va aggiunto, con un token
+      creato dalla pagina del profilo dei contenuti. È lo specchio del token di
+      Personal Ticketing che sta già in `ContentProfile`.
+- [ ] **Quattro strumenti.**
+      - `leggi-profilo`: `ContentProfile` (`body`, `pillars`). Sola lettura.
+      - `elenca-post`: i post pubblicati e quelli con `is_reference`, per il
+        taglio. Sola lettura.
+      - `elenca-bozze`: le card aperte con le loro fonti, per non creare
+        doppioni. Sola lettura.
+      - `crea-card-bozza`: un `ContentPost` in bozza più una `ContentSource` di
+        tipo `personal_ticketing`, con il riferimento della fonte in
+        `reference` (`session:686`, `ticket:12592`).
+
+      I primi tre vanno marcati `#[IsReadOnly]`: Personal Ticketing li usa
+      senza chiedere proprio in base a quell'annotazione.
+- [ ] **Il digest esclude le fonti già usate.** Quando `FetchDigestJob` chiede
+      il digest, manda l'elenco `exclude` con i riferimenti delle
+      `ContentSource` di tipo `personal_ticketing`. Personal Ticketing deve
+      prima accettare il parametro e restituire il riferimento della fonte
+      nelle voci. Quando arriva, salvarlo in `reference` anche per gli spunti
+      del digest.
+- [ ] **Prove.** `php artisan mcp:inspector mcp/portfolio` con il token, e
+      test Pest con `PortfolioServer::tool(...)`.
+
+La scheda di uno spunto non è anonima. Una card creata di notte ha la stessa
+regola: si rilegge con l'occhio della riservatezza prima di pubblicare, ed è il
+motivo per cui la fonte resta segnata.
+
 ## Infrastruttura
 
 - [ ] **Scanner di sicurezza notturno**, da portare da `fedespedi-crm`
