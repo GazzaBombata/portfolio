@@ -12,7 +12,7 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     $this->user = User::factory()->create();
     $this->actingAs($this->user);
-    $this->runner = new Runner('chiave-finta', 'claude-opus-5-5');
+    $this->runner = new Runner('chiave-finta', 'claude-opus-5-6');
 });
 
 function metodo(string $nome): ReflectionMethod
@@ -118,6 +118,27 @@ it('riparte da dove si era rimasti invece di rifare le ricerche', function () {
 
     expect($ripresa['messages'])->toBe($memoria)
         ->and($ripresa['steps'][0]['tool'])->toBe('cerca_movimenti');
+});
+
+/*
+ * La ripresa ricompone il contesto, e un ragionamento rimandato con un prompt
+ * diverso da quello che l'ha prodotto fa rifiutare la richiesta.
+ */
+it('riprende le ricerche senza i ragionamenti del turno prima', function () {
+    $richiesta = ['type' => 'tool_use', 'id' => 'toolu_1', 'name' => 'cerca_movimenti', 'input' => ['mese' => '2026-08']];
+    $risultato = ['type' => 'tool_result', 'toolUseID' => 'toolu_1', 'content' => '87 righe', 'isError' => false];
+
+    ResumeNotes::remember(Topic::Finance, [
+        ['role' => 'user', 'content' => 'quanto ho speso ad agosto?'],
+        ['role' => 'assistant', 'content' => [['type' => 'thinking', 'thinking' => '', 'signature' => 'firma'], $richiesta]],
+        ['role' => 'user', 'content' => [$risultato]],
+    ], []);
+
+    expect(ResumeNotes::take(Topic::Finance)['messages'])->toBe([
+        ['role' => 'user', 'content' => 'quanto ho speso ad agosto?'],
+        ['role' => 'assistant', 'content' => [$richiesta]],
+        ['role' => 'user', 'content' => [$risultato]],
+    ]);
 });
 
 /* Un «sì» detto due volte non deve ripartire due volte dallo stesso punto. */

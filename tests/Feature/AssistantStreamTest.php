@@ -55,7 +55,7 @@ function eventiConStrumento(bool $argomentiInteri = true): array
 
 function ricomponi(array $eventi, ?callable $onText = null, ?callable $onToolStart = null): array
 {
-    $runner = new Runner('chiave-finta', 'claude-sonnet-5-5');
+    $runner = new Runner('chiave-finta', 'claude-sonnet-5-6');
     $stato = ['blocks' => [], 'usage' => null, 'output' => 0, 'stopReason' => 'end_turn'];
 
     (new ReflectionMethod(Runner::class, 'assemble'))->invokeArgs($runner, [$eventi, &$stato, $onText, $onToolStart]);
@@ -234,7 +234,7 @@ function runnerFinto(Closure $comportamento): Runner
     {
         public function __construct(private readonly Closure $comportamento)
         {
-            parent::__construct('chiave-finta', 'claude-sonnet-5-5');
+            parent::__construct('chiave-finta', 'claude-sonnet-5-6');
         }
 
         public function run(string $question, Topic $topic = Topic::Finance, ?callable $shouldStop = null, ?string $model = null, ?TurnStream $stream = null): array
