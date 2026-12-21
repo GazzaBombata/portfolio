@@ -49,7 +49,7 @@ class ClaudeClassifier implements Classifier
                 maxTokens: 16000,
                 system: $this->system($categories),
                 messages: [['role' => 'user', 'content' => $this->prompt($merchants)]],
-                // Detto esplicitamente: Opus 5.5 scende da solo a `medium`, un
+                // Detto esplicitamente: da Opus 5.5 in poi scende da solo a `medium`, un
                 // gradino sotto Opus 5, e classificare è proprio il lavoro per
                 // cui qui si paga Opus — uno sbaglio finisce nei report in silenzio.
                 outputConfig: [
@@ -66,7 +66,7 @@ class ClaudeClassifier implements Classifier
         /*
          * Perché lo stop va guardato prima di leggere la risposta.
          *
-         * Su Opus 5 e 5.5 il ragionamento è attivo per impostazione predefinita e
+         * Da Opus 5 in poi il ragionamento è attivo per impostazione predefinita e
          * consuma il tetto dei token insieme all'output. Superato quello, la
          * risposta è tagliata a metà: il JSON non si chiude, la lettura
          * restituisce una lista vuota, e la passata sembra semplicemente non
@@ -84,6 +84,12 @@ class ClaudeClassifier implements Classifier
 
         if ($message->stopReason === 'refusal') {
             throw new RuntimeException('Il modello ha rifiutato di rispondere a questa richiesta.');
+        }
+
+        // Uno schema non rispettato può lasciare un elenco a metà che si legge
+        // senza errori: varrebbe come «gli altri non li conosco».
+        if ($message->stopReason === 'schema_enforcement_failed') {
+            throw new RuntimeException('La risposta non rispetta il formato richiesto: riprova.');
         }
 
         return $this->accepted($this->decode($message), $categories);
