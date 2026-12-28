@@ -69,3 +69,24 @@ it('assegna una categoria a più movimenti in un colpo e la blocca', function ()
             ->and($t->category_locked)->toBeTrue();
     });
 });
+
+/*
+ * Filament passa la query ai filtri per nome: se il parametro della closure non
+ * si chiama `$query`, il filtro lavora su una query vuota e l'elenco resta
+ * intero, senza errori.
+ */
+it('filtra per periodo e per classificazione', function () {
+    $spesa = Category::create(['name' => 'Spesa', 'kind' => 'expense']);
+    $vecchio = Transaction::factory()->create(['account_id' => $this->account->id, 'booked_on' => '2026-01-10', 'category_id' => $spesa->id]);
+    $nuovo = Transaction::factory()->create(['account_id' => $this->account->id, 'booked_on' => '2026-03-10', 'category_id' => null]);
+
+    Livewire::test(ListTransactions::class)
+        ->filterTable('periodo', ['dal' => '2026-02-01', 'al' => null])
+        ->assertCanSeeTableRecords([$nuovo])
+        ->assertCanNotSeeTableRecords([$vecchio]);
+
+    Livewire::test(ListTransactions::class)
+        ->filterTable('uncategorised', false)
+        ->assertCanSeeTableRecords([$vecchio])
+        ->assertCanNotSeeTableRecords([$nuovo]);
+});

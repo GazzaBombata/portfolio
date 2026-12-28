@@ -143,8 +143,8 @@ class PeriodMovementsTable extends TableWidget
                     ->trueLabel('Solo da classificare')
                     ->falseLabel('Solo classificati')
                     ->queries(
-                        true: fn (Builder $q): Builder => $q->whereNull('category_id'),
-                        false: fn (Builder $q): Builder => $q->whereNotNull('category_id'),
+                        true: fn (Builder $query): Builder => $query->whereNull('category_id'),
+                        false: fn (Builder $query): Builder => $query->whereNotNull('category_id'),
                     ),
 
                 TernaryFilter::make('direzione')
@@ -153,8 +153,8 @@ class PeriodMovementsTable extends TableWidget
                     ->trueLabel('Solo entrate')
                     ->falseLabel('Solo uscite')
                     ->queries(
-                        true: fn (Builder $q): Builder => $q->where('amount', '>', 0),
-                        false: fn (Builder $q): Builder => $q->where('amount', '<', 0),
+                        true: fn (Builder $query): Builder => $query->where('amount', '>', 0),
+                        false: fn (Builder $query): Builder => $query->where('amount', '<', 0),
                     ),
             ])
             ->toolbarActions([
