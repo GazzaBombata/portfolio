@@ -22,9 +22,11 @@ class Pricing
      * @var array<string, array{input: float, output: float, cache_read: float, cache_write: float}>
      */
     private const LISTINO = [
-        // La lettura in cache di Opus 5.5 è un ventesimo dell'input, non un decimo.
+        // La lettura in cache di Opus e Sonnet è un ventesimo dell'input, non un decimo.
+        'claude-opus-5-6' => ['input' => 4.00, 'output' => 20.00, 'cache_read' => 0.20, 'cache_write' => 5.00],
+        'claude-sonnet-5-6' => ['input' => 2.00, 'output' => 10.00, 'cache_read' => 0.10, 'cache_write' => 2.50],
         'claude-opus-5-5' => ['input' => 4.00, 'output' => 20.00, 'cache_read' => 0.20, 'cache_write' => 5.00],
-        'claude-sonnet-5-5' => ['input' => 2.00, 'output' => 10.00, 'cache_read' => 0.20, 'cache_write' => 2.50],
+        'claude-sonnet-5-5' => ['input' => 2.00, 'output' => 10.00, 'cache_read' => 0.10, 'cache_write' => 2.50],
         'claude-haiku-5-5' => ['input' => 0.10, 'output' => 0.50, 'cache_read' => 0.01, 'cache_write' => 0.125],
     ];
 

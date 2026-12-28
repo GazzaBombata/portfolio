@@ -285,7 +285,7 @@ strani.
   fare la cosa due volte — finché il modello non l'ha scritto in chat.
 - **A fine giri si dà conto, non si promette.** Il ciclo degli strumenti ha un
   tetto di sei giri. Quando li esaurisce, il turno fa un'ultima chiamata
-  **senza strumenti**: l'unica cosa che il modello può fare è parlare di quello
+  **senza poter usare strumenti**: l'unica cosa che il modello può fare è parlare di quello
   che ha già in mano, che è esattamente ciò che serve. Prima c'era una frase
   fissa che diceva «ecco cosa ho raccolto» e poi non raccontava niente — i
   risultati erano tutti in `$messages`, bastava farli leggere. Sopra restavano

@@ -65,7 +65,41 @@ class ResumeNotes
     {
         $appunti = Cache::pull(static::key($topic));
 
-        return is_array($appunti) && isset($appunti['messages']) ? $appunti : null;
+        if (! is_array($appunti) || ! isset($appunti['messages'])) {
+            return null;
+        }
+
+        $appunti['messages'] = self::withoutThinking($appunti['messages']);
+
+        return $appunti;
+    }
+
+    /**
+     * I messaggi senza i ragionamenti del modello.
+     *
+     * Un ragionamento vale solo con il prompt e con il modello che l'hanno
+     * prodotto. La ripresa è un turno nuovo: il contesto si ricompone (la data,
+     * il peso, i buchi di oggi) e il modello può essere stato cambiato dal
+     * menu. Dai modelli 5.6 l'API rifiuta la richiesta. Le ricerche, che sono
+     * il motivo per cui si riprende, stanno nei risultati degli strumenti.
+     *
+     * @param  array<int, array<string, mixed>>  $messages
+     * @return array<int, array<string, mixed>>
+     */
+    private static function withoutThinking(array $messages): array
+    {
+        foreach ($messages as $i => $messaggio) {
+            if (! is_array($messaggio['content'] ?? null)) {
+                continue;
+            }
+
+            $messages[$i]['content'] = array_values(array_filter(
+                $messaggio['content'],
+                fn (mixed $blocco): bool => ! in_array($blocco['type'] ?? null, ['thinking', 'redacted_thinking'], true),
+            ));
+        }
+
+        return $messages;
     }
 
     public static function forget(Topic $topic): void

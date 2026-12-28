@@ -115,6 +115,18 @@ class Runner
         $client = new Client(apiKey: $this->apiKey);
         $registry = $this->tools($topic);
         $schemas = $this->schemas($registry);
+
+        /*
+         * Il prompt si compone una volta per turno e resta quello.
+         *
+         * Il blocco variabile dipende dai dati: dopo un pasto registrato
+         * l'elenco dei buchi è un altro. Dai modelli 5.6 l'API rifiuta un
+         * ragionamento rimandato con un prompt diverso da quello che l'ha
+         * prodotto, quindi ricomporlo a ogni giro farebbe fallire il turno
+         * subito dopo la prima scrittura. Cosa è cambiato lo dicono i risultati
+         * degli strumenti.
+         */
+        $system = $this->systemBlocks($topic);
         /*
          * «Sì, continua» riparte da dove si era rimasti.
          *
@@ -186,7 +198,7 @@ class Runner
             $this->nuovoGiro = true;
 
             try {
-                $response = $this->call($client, $model, $topic, $messages, $schemas, 8192, $onText, $stream === null ? null : fn (string $nome) => $stream->tool($nome));
+                $response = $this->call($client, $model, $system, $messages, $schemas, 8192, $onText, $stream === null ? null : fn (string $nome) => $stream->tool($nome));
             } catch (TurnStopped $stopped) {
                 // Fermato mentre scriveva: le guardie valgono lo stesso, e
                 // `$steps` e `$registry` sono qui, l'unico posto in cui ci sono.
@@ -268,7 +280,7 @@ class Runner
 
         $this->nuovoGiro = true;
 
-        return $this->resoconto($client, $model, $topic, $messages, $steps, $registry, $riprese, $onText);
+        return $this->resoconto($client, $model, $topic, $system, $schemas, $messages, $steps, $registry, $riprese, $onText);
     }
 
     /**
@@ -284,27 +296,30 @@ class Runner
      * premendo «Ferma». È lo stesso errore che Personal Ticketing ha corretto
      * il 21/08/2026 (`e044b13`).
      *
+     * @param  array<int, array<string, mixed>>  $system
      * @param  array<int, array<string, mixed>>  $messages
-     * @param  array<int, array<string, mixed>>|null  $tools
+     * @param  array<int, array<string, mixed>>  $tools
      * @param  (callable(string): void)|null  $onText
      * @param  (callable(string): void)|null  $onToolStart
      */
     private function call(
         Client $client,
         string $model,
-        Topic $topic,
+        array $system,
         array $messages,
-        ?array $tools,
+        array $tools,
         int $maxTokens,
         ?callable $onText = null,
         ?callable $onToolStart = null,
+        bool $soloTesto = false,
     ): object {
         $events = $client->messages->createStream(
             model: $model,
             maxTokens: $maxTokens,
-            system: $this->systemBlocks($topic),
+            system: $system,
             messages: $messages,
             tools: $tools,
+            toolChoice: $soloTesto ? ['type' => 'none'] : null,
         );
 
         $stato = ['blocks' => [], 'usage' => null, 'output' => 0, 'stopReason' => 'end_turn'];
@@ -488,15 +503,19 @@ class Runner
      * pastiglie con i nomi degli strumenti, che dicono quali sono stati usati,
      * non cosa hanno risposto.
      *
-     * Una chiamata in più, **senza strumenti**: è il punto. Ripassarglieli
-     * vorrebbe dire che il tetto non è un tetto — ne chiamerebbe un altro e si
-     * ricomincerebbe da capo. Senza, l'unica cosa che può fare è parlare di
-     * quello che ha già in mano.
+     * Una chiamata in più, in cui **non può usare strumenti**: è il punto.
+     * Permetterglielo vorrebbe dire che il tetto non è un tetto — ne
+     * chiamerebbe un altro e si ricomincerebbe da capo. Così l'unica cosa che
+     * può fare è parlare di quello che ha già in mano. Le definizioni restano
+     * nella richiesta e a vietarli è `toolChoice: none`: toglierle cambierebbe
+     * quello che sta davanti ai ragionamenti, e dai modelli 5.6 l'API rifiuta.
      *
      * Costa un giro in più, ma solo nel caso raro in cui i sei non sono
      * bastati; e comunque meno di una domanda rifatta da zero, che è quello
      * che una persona fa quando non riceve risposta.
      *
+     * @param  array<int, array<string, mixed>>  $system
+     * @param  array<int, array<string, mixed>>  $schemas
      * @param  array<int, array<string, mixed>>  $messages
      * @param  array<int, array{tool: string, summary: ?string}>  $steps
      * @param  array<string, Tool>  $registry
@@ -506,6 +525,8 @@ class Runner
         Client $client,
         string $model,
         Topic $topic,
+        array $system,
+        array $schemas,
         array $messages,
         array $steps,
         array $registry,
@@ -517,7 +538,7 @@ class Runner
         try {
             Budget::guard();
 
-            $testo = trim($this->call($client, $model, $topic, $messages, null, 2048, $onText)->text);
+            $testo = trim($this->call($client, $model, $system, $messages, $schemas, 4096, $onText, soloTesto: true)->text);
         } catch (TurnStopped $stopped) {
             /*
              * «Ferma» non si inghiotte: nel catch generico qui sotto il turno
