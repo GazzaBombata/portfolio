@@ -100,8 +100,8 @@ class TransactionsTable
                     ->trueLabel('Solo da classificare')
                     ->falseLabel('Solo già classificate')
                     ->queries(
-                        true: fn (Builder $q): Builder => $q->whereNull('category_id'),
-                        false: fn (Builder $q): Builder => $q->whereNotNull('category_id'),
+                        true: fn (Builder $query): Builder => $query->whereNull('category_id'),
+                        false: fn (Builder $query): Builder => $query->whereNotNull('category_id'),
                     ),
 
                 /*
@@ -116,9 +116,9 @@ class TransactionsTable
                     ->trueLabel('Solo giroconti')
                     ->falseLabel('Tutto, giroconti inclusi')
                     ->queries(
-                        true: fn (Builder $q): Builder => $q->whereHas('category', fn (Builder $c) => $c->where('kind', 'transfer')),
-                        false: fn (Builder $q): Builder => $q,
-                        blank: fn (Builder $q): Builder => $q->whereDoesntHave('category', fn (Builder $c) => $c->where('kind', 'transfer')),
+                        true: fn (Builder $query): Builder => $query->whereHas('category', fn (Builder $c) => $c->where('kind', 'transfer')),
+                        false: fn (Builder $query): Builder => $query,
+                        blank: fn (Builder $query): Builder => $query->whereDoesntHave('category', fn (Builder $c) => $c->where('kind', 'transfer')),
                     ),
 
                 Filter::make('periodo')
@@ -126,7 +126,7 @@ class TransactionsTable
                         DatePicker::make('dal')->label('Dal')->native(false),
                         DatePicker::make('al')->label('Al')->native(false),
                     ])
-                    ->query(fn (Builder $q, array $data): Builder => $q
+                    ->query(fn (Builder $query, array $data): Builder => $query
                         ->when($data['dal'] ?? null, fn (Builder $q, $d) => $q->whereDate('booked_on', '>=', $d))
                         ->when($data['al'] ?? null, fn (Builder $q, $d) => $q->whereDate('booked_on', '<=', $d))),
             ])
