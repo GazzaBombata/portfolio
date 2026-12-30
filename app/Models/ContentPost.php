@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Content\Channel;
 use App\Content\PostStatus;
+use App\Content\PublicBody;
 use App\Models\Concerns\BelongsToUser;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -137,6 +138,12 @@ class ContentPost extends Model
         })->filter(fn ($v) => $v !== null);
 
         return $valori->isEmpty() ? null : (int) $valori->sum();
+    }
+
+    /** Il testo per l'archivio pubblico, senza spunti e note di lavoro. */
+    public function publicBody(): string
+    {
+        return PublicBody::from($this->body);
     }
 
     /** Il testo da usare su un canale: quello adattato se c'è, altrimenti quello del post. */
