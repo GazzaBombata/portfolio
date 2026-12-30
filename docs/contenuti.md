@@ -13,7 +13,7 @@ su giorgiogiotto.it» (29/11/2026).
 | Intervista e bozze | Chat «Editor contenuti» (`Topic::Content`) |
 | Profilo editoriale, collegamenti LinkedIn e Personal Ticketing | Pannello, «Profilo editoriale» |
 | Storico delle interviste | Pannello, «Interviste» |
-| Archivio pubblico | `/contenuti` e `/contenuti/{slug}` |
+| Archivio pubblico | `/contenuti` e `/contenuti/{slug}`. Mostra solo il testo uscito, la sezione «Copy»: spunti, note e titoli alternativi restano nel pannello (`App\Content\PublicBody`) |
 | Import dalla board Notion | `content:import-notion` |
 | Pubblicazione automatica su LinkedIn | `content:publish-due`, ogni 15 minuti |
 | Link delle newsletter da RSS | `content:sync-substack`, ogni giorno alle 8:10 |

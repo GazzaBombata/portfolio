@@ -17,6 +17,7 @@ use App\Content\NotionExport;
 use App\Content\PersonalTicketing;
 use App\Content\PostCheck;
 use App\Content\PostStatus;
+use App\Content\PublicBody;
 use App\Filament\Pages\ContentAssistant;
 use App\Filament\Pages\ContentBoard;
 use App\Filament\Pages\ContentCalendar;
@@ -579,6 +580,33 @@ it('l\'archivio pubblico mostra i pubblicati, i più letti in alto, e niente del
 
     expect(Auth::check())->toBeFalse();
 });
+
+it('l\'archivio pubblico mostra il testo uscito e non il materiale di lavoro', function () {
+    ContentProfile::current()->update(['public_archive' => true]);
+    $post = contentPost([
+        'title' => 'Con appunti', 'status' => PostStatus::Published, 'published_at' => now(),
+        'body' => "appunto iniziale\n# Headline\nTitolo alternativo\n# Copy\n\nTesto uscito\n\n## Sottotitolo\n\nSeconda parte\n\n### spunti\n\nnota riservata\n\n# Primo commento\n\nlink",
+    ]);
+
+    Auth::logout();
+
+    $this->get('/contenuti/'.$post->slug)->assertOk()
+        ->assertSee('Testo uscito')->assertSee('Sottotitolo')->assertSee('Seconda parte')
+        ->assertDontSee('# Copy')->assertDontSee('appunto iniziale')->assertDontSee('Titolo alternativo')
+        ->assertDontSee('spunti')->assertDontSee('nota riservata')->assertDontSee('Primo commento');
+
+    // Nel pannello il post resta intero.
+    expect($post->fresh()->body)->toContain('nota riservata');
+});
+
+it('riconosce il testo pubblico anche nei post senza la sezione Copy', function (string $body, string $atteso) {
+    expect(PublicBody::from($body))->toBe($atteso);
+})->with([
+    'solo testo' => ["Uno spunto nel testo.\n\n# Un titolo\n\nFine", "Uno spunto nel testo.\n\n# Un titolo\n\nFine"],
+    'spunto in coda' => ["Testo\n\n### Spunto\n\nappunto", 'Testo'],
+    'versione' => ["# Versione 1\n\nTesto", 'Testo'],
+    'vuoto' => ['', ''],
+]);
 
 it('la homepage mostra i più letti e gli ultimi post dell\'archivio', function () {
     ContentProfile::current()->update(['public_archive' => true]);
