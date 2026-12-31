@@ -5,6 +5,9 @@ namespace App\Providers;
 use App\Assistant\Runner;
 use App\Finance\Ai\Classifier;
 use App\Finance\Ai\ClaudeClassifier;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Passkeys\Passkeys;
 
@@ -37,6 +40,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Pagine aperte a chi non ha fatto l'accesso: abbastanza per chiunque
+        // passi di qui, poche per un crawler. Chi è entrato non si conta,
+        // altrimenti il limite delle pagine pubbliche frenerebbe il lavoro.
+        RateLimiter::for('public-pages', fn (Request $request) => $request->user()
+            ? Limit::none()
+            : Limit::perMinute(60)->by($request->ip()));
     }
 }

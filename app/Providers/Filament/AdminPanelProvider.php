@@ -6,6 +6,7 @@ use AdriaanZon\FilamentPasskeys\FilamentPasskeysPlugin;
 use App\Auth\RememberedAppAuthentication;
 use App\Auth\RememberedPasskeyAuthentication;
 use App\Filament\Auth\Login;
+use App\Filament\Auth\RequestPasswordReset;
 use App\Filament\Pages\Dashboard;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -42,7 +43,7 @@ class AdminPanelProvider extends PanelProvider
              * un'altra applicazione, che non è un posto dove andare a frugare
              * per riprendersi il proprio account.
              */
-            ->passwordReset()
+            ->passwordReset(RequestPasswordReset::class)
             /*
              * Two-factor authentication, required rather than offered.
              *
@@ -99,6 +100,9 @@ class AdminPanelProvider extends PanelProvider
                 SubstituteBindings::class,
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
+                // Login e reset password. Vale solo per chi non è entrato: vedi
+                // il limiter in AppServiceProvider.
+                'throttle:public-pages',
             ])
             ->authMiddleware([
                 Authenticate::class,
